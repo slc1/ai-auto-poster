@@ -1001,6 +1001,10 @@ class GAP_Generator {
 
 		$result['warnings'] = array_merge( $warnings, $result['warnings'] );
 		$first_post         = reset( $result['posts'] );
+		// The posts are out; a busy image service gets another go in the background.
+		if ( isset( $img ) && $first_post && GAP_Image_Client::is_retryable( $img ) ) {
+			$result['warnings'][] = GAP_Scheduler::retry_note( $first_post, GAP_Scheduler::retry_image( $first_post ) );
+		}
 		$langs_done         = implode( ', ', array_filter( array_keys( $result['posts'] ) ) );
 		$message            = sprintf(
 			/* translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty. */

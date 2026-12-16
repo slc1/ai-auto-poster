@@ -49,3 +49,8 @@ function _x( $s, $c, $d = null ) { return $s; }
 // Records actions so tests can check progress reports (gap_progress).
 $GLOBALS['gap_actions'] = array();
 function do_action( $hook, ...$args ) { $GLOBALS['gap_actions'][] = array( $hook, $args ); }
+
+if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+	define( 'MINUTE_IN_SECONDS', 60 );
+}
+function wp_doing_ajax() { return ! empty( $GLOBALS['gap_doing_ajax'] ); }

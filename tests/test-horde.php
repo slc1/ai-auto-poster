@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/bootstrap.php';
 // AI Horde client: submit, poll, fetch result, and the error paths. HTTP is scripted per test.
-class WP_Error { public $c, $m, $d; function __construct($c,$m='',$d=''){ $this->c=$c; $this->m=$m; $this->d=$d; } function get_error_message(){ return $this->m; } function get_error_data(){ return $this->d; } }
+class WP_Error { public $c, $m, $d; function __construct($c,$m='',$d=''){ $this->c=$c; $this->m=$m; $this->d=$d; } function get_error_message(){ return $this->m; } function get_error_data(){ return $this->d; } function get_error_code(){ return $this->c; } }
 function is_wp_error($x){ return $x instanceof WP_Error; }
 $GLOBALS['opt']=[]; $GLOBALS['script']=[]; $GLOBALS['calls']=[];
 function get_option($k,$d=[]){ return $GLOBALS['opt'][$k] ?? $d; }
@@ -32,7 +32,7 @@ ok($paths()===['POST generate/async','GET generate/check/abc','GET generate/chec
 $c0=$GLOBALS['calls'][0];
 ok($c0['headers']['apikey']==='0000000000', 'anonymous key when none set');
 ok(0===strpos($c0['headers']['Client-Agent'],'ai-auto-poster:'), 'Client-Agent sent');
-ok($c0['body']['models']===['AlbedoBase XL (SDXL)'] && $c0['body']['params']['width']===1024 && $c0['body']['params']['height']===576, 'default model and 1024x576');
+ok($c0['body']['models']===array_map('trim',explode(',',GAP_Plugin::HORDE_MODELS)) && count($c0['body']['models'])>1 && $c0['body']['params']['width']===1024 && $c0['body']['params']['height']===576, 'default model and 1024x576');
 ok($c0['body']['params']['width']%64===0 && $c0['body']['params']['height']%64===0, 'size is a multiple of 64');
 ok($c0['body']['censor_nsfw']===true && $c0['body']['nsfw']===false && $c0['body']['slow_workers']===true, 'safe flags; slow workers allowed');
 
@@ -60,6 +60,18 @@ ok(is_wp_error($res) && count($GLOBALS['calls'])===2, 'faulted job -> error befo
 // Censored.
 $res = run([], [ r(202,['id'=>'c']), r(200,['done'=>true]), r(200,['generations'=>[['img'=>'https://r2.example/c.webp','censored'=>true]]]) ]);
 ok(is_wp_error($res), 'censored image -> error');
+
+// Request dropped by the Horde while queued -> retryable "expired" error.
+$res = run([], [ r(202,['id'=>'e']), r(404,['message'=>'Request not found','rc'=>'RequestNotFound']) ]);
+ok(is_wp_error($res) && 'gap_horde_expired'===$res->c && GAP_Image_Client::is_retryable($res), 'expired request -> retryable error');
+$res = run([], [ r(202,['id'=>'n2']), r(200,['done'=>false,'is_possible'=>false]), r(200,[]) ]);
+ok(GAP_Image_Client::is_retryable($res), 'no workers -> retryable');
+$res = run([], [ r(401,['message'=>'Invalid API Key','rc'=>'InvalidAPIKey']) ]);
+ok(!GAP_Image_Client::is_retryable($res), 'invalid key -> not retryable');
+$GLOBALS['opt']['gap_settings']=['api_key'=>'gsk_x','horde_model'=>'AlbedoBase XL (SDXL)'];
+ok(GAP_Plugin::settings()['horde_model']===GAP_Plugin::HORDE_MODELS, 'old single-model default upgraded to the model list');
+$GLOBALS['opt']['gap_settings']=['api_key'=>'gsk_x','horde_model'=>'Juggernaut XL'];
+ok(GAP_Plugin::settings()['horde_model']==='Juggernaut XL', 'custom model kept');
 
 // Progress reported while waiting.
 $GLOBALS['gap_actions']=[];

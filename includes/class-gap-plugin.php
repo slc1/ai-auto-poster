@@ -5,6 +5,9 @@ class GAP_Plugin {
 
 	const OPTION = 'gap_settings';
 
+	/** Photorealistic SDXL models; listing several lets more Horde workers take the job. */
+	const HORDE_MODELS = 'AlbedoBase XL (SDXL), Juggernaut XL, AlbedoBase XL 3.1, SDXL 1.0';
+
 	public static function init() {
 		// Priority 1: before anything on init (cron, admin) asks for translated strings.
 		add_action( 'init', array( __CLASS__, 'load_textdomain' ), 1 );
@@ -98,7 +101,8 @@ class GAP_Plugin {
 			'cf_token'       => '',
 			'cf_model'       => '@cf/black-forest-labs/flux-1-schnell',
 			'horde_key'      => '', // Empty = anonymous key.
-			'horde_model'    => 'AlbedoBase XL (SDXL)',
+			'horde_model'    => self::HORDE_MODELS,
+			'horde_wait'     => 20, // Minutes; a request nobody takes is dropped by the Horde after about 20.
 		);
 	}
 
@@ -146,6 +150,10 @@ class GAP_Plugin {
 		}
 		if ( defined( 'GAP_CF_API_TOKEN' ) && GAP_CF_API_TOKEN ) {
 			$s['cf_token'] = GAP_CF_API_TOKEN;
+		}
+		// The single model of 1.0.0 had too few workers; upgrade an untouched default.
+		if ( 'AlbedoBase XL (SDXL)' === $s['horde_model'] ) {
+			$s['horde_model'] = self::HORDE_MODELS;
 		}
 		if ( defined( 'GAP_HORDE_API_KEY' ) && GAP_HORDE_API_KEY ) {
 			$s['horde_key'] = GAP_HORDE_API_KEY;

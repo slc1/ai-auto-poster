@@ -96,7 +96,14 @@ class GAP_Image_Client {
 
 	const HORDE_API       = 'https://aihorde.net/api/v2/';
 	const HORDE_ANON_KEY  = '0000000000';
-	const HORDE_MAX_WAIT  = 540; // Below the 600 s limit of the test page; jobs expire on the Horde after ~10 min anyway.
+	const HORDE_WAIT_AJAX = 540; // Below the 600 s limit of the test page.
+
+	/** Error codes of a busy Horde: the job is worth repeating later rather than giving up. */
+	const RETRYABLE = array( 'gap_horde_timeout', 'gap_horde_expired', 'gap_horde_no_workers' );
+
+	public static function is_retryable( $error ) {
+		return is_wp_error( $error ) && in_array( $error->get_error_code(), self::RETRYABLE, true );
+	}
 	const HORDE_SIZES     = array( array( 1024, 576 ), array( 704, 384 ) ); // 16:9-ish, multiples of 64; the smaller one fits the free budget under load.
 
 	/**
@@ -139,11 +146,18 @@ class GAP_Image_Client {
 		}
 		$id       = rawurlencode( $job['id'] );
 		$interval = max( 0, (int) apply_filters( 'gap_horde_poll_interval', 5 ) );
-		$deadline = time() + self::HORDE_MAX_WAIT;
+		$max_wait = max( 5, min( 60, (int) $s['horde_wait'] ) ) * MINUTE_IN_SECONDS;
+		if ( wp_doing_ajax() ) {
+			$max_wait = min( $max_wait, self::HORDE_WAIT_AJAX );
+		}
+		$deadline = time() + $max_wait;
 
 		do {
 			sleep( $interval );
 			$check = self::horde_request( 'GET', 'generate/check/' . $id, $key );
+			if ( is_wp_error( $check ) && in_array( $check->get_error_data(), array( 'RequestNotFound', 'RequestExpired' ), true ) ) {
+				return new WP_Error( 'gap_horde_expired', __( 'AI Horde dropped the request before any worker took it (the queue is too long).', 'ai-auto-poster' ) );
+			}
 			if ( is_wp_error( $check ) ) {
 				return $check;
 			}
@@ -153,7 +167,7 @@ class GAP_Image_Client {
 			if ( isset( $check['is_possible'] ) && ! $check['is_possible'] ) {
 				self::horde_request( 'DELETE', 'generate/status/' . $id, $key );
 				return new WP_Error(
-					'gap_horde',
+					'gap_horde_no_workers',
 					/* translators: %s: model name(s). */
 					sprintf( __( 'AI Horde has no workers for the model "%s" right now. Clear the model field to allow any model.', 'ai-auto-poster' ), implode( ', ', $models ) )
 				);
@@ -169,7 +183,7 @@ class GAP_Image_Client {
 			return new WP_Error(
 				'gap_horde_timeout',
 				/* translators: %d: minutes. */
-				sprintf( __( 'AI Horde did not finish the image within %d minutes (the queue is long). Try again later.', 'ai-auto-poster' ), (int) round( self::HORDE_MAX_WAIT / 60 ) )
+				sprintf( __( 'AI Horde did not finish the image within %d minutes (the queue is long).', 'ai-auto-poster' ), (int) round( $max_wait / 60 ) )
 			);
 		}
 

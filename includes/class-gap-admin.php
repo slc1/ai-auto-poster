@@ -1231,7 +1231,7 @@ class GAP_Admin {
 								<p><?php echo wp_kses_post( __( 'Set by the <code>GAP_HORDE_API_KEY</code> constant in wp-config.php.', 'ai-auto-poster' ) ); ?></p>
 							<?php else : ?>
 								<input type="password" id="gap-horde-key" name="horde_key" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( $s['horde_key'] ? $saved : __( 'optional', 'ai-auto-poster' ) ); ?>">
-								<p class="description"><?php echo wp_kses_post( __( 'Optional. Without a key the anonymous key is used: it works, but your jobs wait at the end of the queue and large images may be refused under load. A free personal key (no email needed) is available at <a href="https://aihorde.net/register" target="_blank" rel="noopener">aihorde.net/register</a>; it earns queue priority (kudos). Leave empty to keep the saved key.', 'ai-auto-poster' ) ); ?></p>
+								<p class="description"><?php echo wp_kses_post( __( 'Recommended. Without a key the anonymous key is used: it works, but anonymous jobs are served last, so when the Horde is busy they often wait longer than 20 minutes and are dropped. A free personal key (no email needed) is available at <a href="https://aihorde.net/register" target="_blank" rel="noopener">aihorde.net/register</a>; it is served before anonymous jobs, and kudos (earned e.g. by rating images on the Horde) raise the priority further. Leave empty to keep the saved key.', 'ai-auto-poster' ) ); ?></p>
 							<?php endif; ?>
 						</td>
 					</tr>
@@ -1239,7 +1239,19 @@ class GAP_Admin {
 						<th><label for="gap-horde-model"><?php esc_html_e( 'AI Horde model', 'ai-auto-poster' ); ?></label></th>
 						<td>
 							<input type="text" id="gap-horde-model" name="horde_model" class="regular-text" value="<?php echo esc_attr( $s['horde_model'] ); ?>">
-							<p class="description"><?php echo wp_kses_post( __( 'Default: <code>AlbedoBase XL (SDXL)</code>. Several models can be listed separated by commas; empty means any available model (faster, but quality varies). The list of models currently online is at <a href="https://aihorde.net/api/v2/status/models?type=image" target="_blank" rel="noopener">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy).', 'ai-auto-poster' ) ); ?></p>
+							<p class="description"><?php echo wp_kses_post( sprintf(
+								/* translators: %s: default model list. */
+								__( 'Default: <code>%s</code>. Separate models with commas: the more models, the more workers can take the job. Empty means any available model (fastest, but quality varies). The models currently online, with their queues, are at <a href="https://aihorde.net/api/v2/status/models?type=image" target="_blank" rel="noopener">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy).', 'ai-auto-poster' ),
+								esc_html( GAP_Plugin::HORDE_MODELS )
+							) ); ?></p>
+						</td>
+					</tr>
+
+					<tr class="gap-img gap-img-horde">
+						<th><label for="gap-horde-wait"><?php esc_html_e( 'Maximum wait, min', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="number" id="gap-horde-wait" name="horde_wait" min="5" max="60" value="<?php echo (int) $s['horde_wait']; ?>">
+							<p class="description"><?php esc_html_e( 'How long a task or a "Generate image" action waits for AI Horde (the test page waits at most 9 minutes). The Horde itself drops a request that no worker has taken for about 20 minutes, so a longer wait only helps when the image is already being generated. When the queue is too long, the image is retried automatically in 15 minutes, up to 3 attempts, also for posts a task has just published without one.', 'ai-auto-poster' ); ?></p>
 						</td>
 					</tr>
 
@@ -1367,6 +1379,7 @@ class GAP_Admin {
 		$new['cf_model']       = sanitize_text_field( $p['cf_model'] ?? '' ) ?: $def['cf_model'];
 		$new['openai_model']   = sanitize_text_field( $p['openai_model'] ?? '' ) ?: $def['openai_model'];
 		$new['horde_model']    = sanitize_text_field( $p['horde_model'] ?? '' );
+		$new['horde_wait']     = min( 60, max( 5, (int) ( $p['horde_wait'] ?? $def['horde_wait'] ) ) );
 		$new['openai_quality'] = in_array( $p['openai_quality'] ?? '', array( 'low', 'medium', 'high' ), true ) ? $p['openai_quality'] : 'low';
 		// Secret fields are rendered empty: an empty submit keeps the stored value.
 		foreach ( array( 'cf_token', 'openai_key', 'horde_key' ) as $secret ) {

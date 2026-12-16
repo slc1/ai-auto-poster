@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Auto Poster 1.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/slc1/ai-auto-poster/issues\n"
-"POT-Creation-Date: 2026-12-16 10:21+0000\n"
+"POT-Creation-Date: 2026-12-16 10:31+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -720,102 +720,112 @@ msgid "optional"
 msgstr ""
 
 #: includes/class-gap-admin.php:1234
-msgid "Optional. Without a key the anonymous key is used: it works, but your jobs wait at the end of the queue and large images may be refused under load. A free personal key (no email needed) is available at <a href=\"https://aihorde.net/register\" target=\"_blank\" rel=\"noopener\">aihorde.net/register</a>; it earns queue priority (kudos). Leave empty to keep the saved key."
+msgid "Recommended. Without a key the anonymous key is used: it works, but anonymous jobs are served last, so when the Horde is busy they often wait longer than 20 minutes and are dropped. A free personal key (no email needed) is available at <a href=\"https://aihorde.net/register\" target=\"_blank\" rel=\"noopener\">aihorde.net/register</a>; it is served before anonymous jobs, and kudos (earned e.g. by rating images on the Horde) raise the priority further. Leave empty to keep the saved key."
 msgstr ""
 
 #: includes/class-gap-admin.php:1239
 msgid "AI Horde model"
 msgstr ""
 
-#: includes/class-gap-admin.php:1242
-msgid "Default: <code>AlbedoBase XL (SDXL)</code>. Several models can be listed separated by commas; empty means any available model (faster, but quality varies). The list of models currently online is at <a href=\"https://aihorde.net/api/v2/status/models?type=image\" target=\"_blank\" rel=\"noopener\">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy)."
+#. translators: %s: default model list.
+#: includes/class-gap-admin.php:1244
+#, php-format
+msgid "Default: <code>%s</code>. Separate models with commas: the more models, the more workers can take the job. Empty means any available model (fastest, but quality varies). The models currently online, with their queues, are at <a href=\"https://aihorde.net/api/v2/status/models?type=image\" target=\"_blank\" rel=\"noopener\">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy)."
 msgstr ""
 
-#: includes/class-gap-admin.php:1247
-msgid "Cloudflare Account ID"
-msgstr ""
-
-#: includes/class-gap-admin.php:1250
-msgid "Free account at <a href=\"https://dash.cloudflare.com/sign-up\" target=\"_blank\" rel=\"noopener\">dash.cloudflare.com</a> → <em>AI → Workers AI → Use REST API</em>: the Account ID and the «Create a Workers AI API Token» button are there. The free daily Workers AI allowance easily covers a few images a day; above it, requests are rejected without a paid plan."
+#: includes/class-gap-admin.php:1251
+msgid "Maximum wait, min"
 msgstr ""
 
 #: includes/class-gap-admin.php:1254
+msgid "How long a task or a \"Generate image\" action waits for AI Horde (the test page waits at most 9 minutes). The Horde itself drops a request that no worker has taken for about 20 minutes, so a longer wait only helps when the image is already being generated. When the queue is too long, the image is retried automatically in 15 minutes, up to 3 attempts, also for posts a task has just published without one."
+msgstr ""
+
+#: includes/class-gap-admin.php:1259
+msgid "Cloudflare Account ID"
+msgstr ""
+
+#: includes/class-gap-admin.php:1262
+msgid "Free account at <a href=\"https://dash.cloudflare.com/sign-up\" target=\"_blank\" rel=\"noopener\">dash.cloudflare.com</a> → <em>AI → Workers AI → Use REST API</em>: the Account ID and the «Create a Workers AI API Token» button are there. The free daily Workers AI allowance easily covers a few images a day; above it, requests are rejected without a paid plan."
+msgstr ""
+
+#: includes/class-gap-admin.php:1266
 msgid "Cloudflare API token"
 msgstr ""
 
-#: includes/class-gap-admin.php:1257
+#: includes/class-gap-admin.php:1269
 msgid "Set by the <code>GAP_CF_API_TOKEN</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1260
+#: includes/class-gap-admin.php:1272
 msgid "Leave empty to keep the saved token."
 msgstr ""
 
-#: includes/class-gap-admin.php:1265
+#: includes/class-gap-admin.php:1277
 msgid "Cloudflare model"
 msgstr ""
 
-#: includes/class-gap-admin.php:1268
+#: includes/class-gap-admin.php:1280
 msgid "Default: <code>@cf/black-forest-labs/flux-1-schnell</code>."
 msgstr ""
 
-#: includes/class-gap-admin.php:1273
+#: includes/class-gap-admin.php:1285
 msgid "OpenAI API key"
 msgstr ""
 
-#: includes/class-gap-admin.php:1276
+#: includes/class-gap-admin.php:1288
 msgid "Set by the <code>GAP_OPENAI_API_KEY</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1279
+#: includes/class-gap-admin.php:1291
 msgid "platform.openai.com → API keys. A topped-up balance is required; OpenAI may require organization verification for GPT Image models."
 msgstr ""
 
-#: includes/class-gap-admin.php:1284
+#: includes/class-gap-admin.php:1296
 msgid "OpenAI model"
 msgstr ""
 
-#: includes/class-gap-admin.php:1292
+#: includes/class-gap-admin.php:1304
 msgid "E.g. <code>gpt-image-1-mini</code> (cheapest) or a newer GPT Image model. Quality applies to GPT Image models."
 msgstr ""
 
-#: includes/class-gap-admin.php:1297
+#: includes/class-gap-admin.php:1309
 msgid "xAI model"
 msgstr ""
 
 #. translators: %s: default xAI image model.
-#: includes/class-gap-admin.php:1305
+#: includes/class-gap-admin.php:1317
 #, php-format
 msgid "Works only with an xAI key in the «API key» field above, e.g. <code>%s</code>."
 msgstr ""
 
-#: includes/class-gap-admin.php:1313
+#: includes/class-gap-admin.php:1325
 msgid "Text generation parameters"
 msgstr ""
 
-#: includes/class-gap-admin.php:1315
+#: includes/class-gap-admin.php:1327
 msgid "Temperature"
 msgstr ""
 
-#: includes/class-gap-admin.php:1319
+#: includes/class-gap-admin.php:1331
 msgid "Request timeout, s"
 msgstr ""
 
-#: includes/class-gap-admin.php:1323
+#: includes/class-gap-admin.php:1335
 msgid "Master prompt"
 msgstr ""
 
-#: includes/class-gap-admin.php:1326
+#: includes/class-gap-admin.php:1338
 msgid "Placeholders: <code>{keywords}</code> — the run's keywords, <code>{chars}</code> — length, <code>{site_name}</code> — site name, <code>{language}</code> — article language. Without <code>{keywords}</code> the keywords are appended at the end. The plugin sets the reply format, length and language itself, so there is no need to describe them in the prompt."
 msgstr ""
 
 #. translators: %s: provider name, e.g. "Groq".
-#: includes/class-gap-admin.php:1389
+#: includes/class-gap-admin.php:1402
 #, php-format
 msgid "Settings saved. Provider: %s."
 msgstr ""
 
-#: includes/class-gap-admin.php:1391
+#: includes/class-gap-admin.php:1404
 msgid "It was detected from the key format."
 msgstr ""
 
@@ -826,7 +836,7 @@ msgid "%s returned an empty response."
 msgstr ""
 
 #. translators: %s: provider name.
-#: includes/class-gap-ai-client.php:70 includes/class-gap-image-client.php:56 includes/class-gap-image-client.php:89 includes/class-gap-image-client.php:138 includes/class-gap-image-client.php:186
+#: includes/class-gap-ai-client.php:70 includes/class-gap-image-client.php:56 includes/class-gap-image-client.php:89 includes/class-gap-image-client.php:145 includes/class-gap-image-client.php:200
 #, php-format
 msgid "%s did not return an image."
 msgstr ""
@@ -836,7 +846,7 @@ msgid "No API key is set (Settings)."
 msgstr ""
 
 #. translators: 1: provider name, 2: error message.
-#: includes/class-gap-ai-client.php:116 includes/class-gap-image-client.php:229 includes/class-gap-image-client.php:257
+#: includes/class-gap-ai-client.php:116 includes/class-gap-image-client.php:243 includes/class-gap-image-client.php:271
 #, php-format
 msgid "Connection error with %1$s: %2$s"
 msgstr ""
@@ -953,56 +963,60 @@ msgid "Saving the posts"
 msgstr ""
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-generator.php:1007
+#: includes/class-gap-generator.php:1011
 #, php-format
 msgid "\"%1$s\" — %2$s%3$s"
 msgstr ""
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-generator.php:1009
+#: includes/class-gap-generator.php:1013
 msgid "published"
 msgstr ""
 
-#: includes/class-gap-generator.php:1009
+#: includes/class-gap-generator.php:1013
 msgid "saved as a draft"
 msgstr ""
 
 #. translators: %s: list of warnings.
-#: includes/class-gap-generator.php:1014 includes/class-gap-scheduler.php:60 includes/class-gap-scheduler.php:107
+#: includes/class-gap-generator.php:1018 includes/class-gap-scheduler.php:100 includes/class-gap-scheduler.php:147
 #, php-format
 msgid "Warnings: %s"
 msgstr ""
 
-#: includes/class-gap-image-client.php:24 includes/class-gap-plugin.php:179
+#: includes/class-gap-image-client.php:24 includes/class-gap-plugin.php:187
 msgid "Image generation is disabled in the settings."
 msgstr ""
 
-#: includes/class-gap-image-client.php:151
+#: includes/class-gap-image-client.php:159
+msgid "AI Horde dropped the request before any worker took it (the queue is too long)."
+msgstr ""
+
+#: includes/class-gap-image-client.php:165
 msgid "AI Horde could not generate the image (the job failed). Try again later."
 msgstr ""
 
 #. translators: %s: model name(s).
-#: includes/class-gap-image-client.php:158
+#: includes/class-gap-image-client.php:172
 #, php-format
 msgid "AI Horde has no workers for the model \"%s\" right now. Clear the model field to allow any model."
 msgstr ""
 
 #. translators: %d: minutes.
-#: includes/class-gap-image-client.php:172
+#: includes/class-gap-image-client.php:186
 #, php-format
-msgid "AI Horde did not finish the image within %d minutes (the queue is long). Try again later."
+msgid "AI Horde did not finish the image within %d minutes (the queue is long)."
 msgstr ""
 
-#: includes/class-gap-image-client.php:182
+#: includes/class-gap-image-client.php:196
 msgid "AI Horde blocked the image with its content filter. A different article or image description may help."
 msgstr ""
 
-#: includes/class-gap-image-client.php:199
+#: includes/class-gap-image-client.php:213
 msgid "AI Horde: the image is being generated"
 msgstr ""
 
 #. translators: 1: position in the queue, 2: estimated wait in seconds.
-#: includes/class-gap-image-client.php:204
+#: includes/class-gap-image-client.php:218
 #, php-format
 msgid "AI Horde: position %1$d in the queue, about %2$d s left"
 msgstr ""
@@ -1011,7 +1025,7 @@ msgstr ""
 msgid "Translation"
 msgstr ""
 
-#: includes/class-gap-plugin.php:43
+#: includes/class-gap-plugin.php:46
 msgid ""
 "You are a professional copywriter. Write a useful expert article for the blog of the site \"{site_name}\" on a topic related to the keywords: {keywords}.\n"
 "\n"
@@ -1022,148 +1036,160 @@ msgid ""
 "- do not invent statistics, quotes, prices, addresses or contacts."
 msgstr ""
 
-#: includes/class-gap-plugin.php:56
+#: includes/class-gap-plugin.php:59
 msgid "Groq (console.groq.com, key gsk_…)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:64
+#: includes/class-gap-plugin.php:67
 msgid "xAI Grok (console.x.ai, key xai-…)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:107
+#: includes/class-gap-plugin.php:111
 msgid "Do not generate"
 msgstr ""
 
-#: includes/class-gap-plugin.php:108
+#: includes/class-gap-plugin.php:112
 msgid "AI Horde — free, no sign-up needed (volunteer GPUs: slower, from 30 s to several minutes)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:109
+#: includes/class-gap-plugin.php:113
 msgid "Cloudflare Workers AI — free daily allowance (FLUX.1 schnell)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:110
+#: includes/class-gap-plugin.php:114
 msgid "OpenAI — paid, about $0.005–0.05 per image"
 msgstr ""
 
-#: includes/class-gap-plugin.php:111
+#: includes/class-gap-plugin.php:115
 msgid "xAI Grok — paid, only when the text provider is also xAI"
 msgstr ""
 
-#: includes/class-gap-plugin.php:170
+#: includes/class-gap-plugin.php:178
 msgid "The Cloudflare Account ID or API token is not set."
 msgstr ""
 
-#: includes/class-gap-plugin.php:172
+#: includes/class-gap-plugin.php:180
 msgid "The OpenAI API key is not set."
 msgstr ""
 
-#: includes/class-gap-plugin.php:175
+#: includes/class-gap-plugin.php:183
 msgid "xAI images are available only with an xAI key as the text provider."
 msgstr ""
 
-#: includes/class-gap-plugin.php:177
+#: includes/class-gap-plugin.php:185
 msgid "The xAI image model is not set."
 msgstr ""
 
+#. translators: %d: number of attempts.
+#: includes/class-gap-scheduler.php:57
+#, php-format
+msgid "No more automatic attempts (%d made)."
+msgstr ""
+
+#. translators: 1: time, e.g. "14:05", 2: attempt number, 3: number of attempts.
+#: includes/class-gap-scheduler.php:61
+#, php-format
+msgid "Will try again at %1$s (attempt %2$d of %3$d)."
+msgstr ""
+
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:51
+#: includes/class-gap-scheduler.php:86 includes/class-gap-scheduler.php:90
 #, php-format
 msgid "Image for \"%1$s\": %2$s"
 msgstr ""
 
 #. translators: %s: post title.
-#: includes/class-gap-scheduler.php:53
+#: includes/class-gap-scheduler.php:92
 #, php-format
 msgid "Image for \"%s\": the post already has a featured image."
 msgstr ""
 
 #. translators: 1: post title, 2: post IDs, e.g. "#12, #13".
-#: includes/class-gap-scheduler.php:57
+#: includes/class-gap-scheduler.php:97
 #, php-format
 msgid "Image for \"%1$s\": set as the featured image of %2$s"
 msgstr ""
 
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:65
+#: includes/class-gap-scheduler.php:105
 #, php-format
 msgid "Image for \"%1$s\": exception: %2$s"
 msgstr ""
 
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:99
+#: includes/class-gap-scheduler.php:139
 #, php-format
 msgid "Translation of \"%1$s\": %2$s"
 msgstr ""
 
 #. translators: %s: post title.
-#: includes/class-gap-scheduler.php:101
+#: includes/class-gap-scheduler.php:141
 #, php-format
 msgid "Translation of \"%s\": all languages already exist."
 msgstr ""
 
 #. translators: 1: post title, 2: added language codes, or "nothing".
-#: includes/class-gap-scheduler.php:104
+#: includes/class-gap-scheduler.php:144
 #, php-format
 msgid "Translation of \"%1$s\": added %2$s"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:104
+#: includes/class-gap-scheduler.php:144
 msgid "nothing"
 msgstr ""
 
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:112
+#: includes/class-gap-scheduler.php:152
 #, php-format
 msgid "Translation of \"%1$s\": exception: %2$s"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:126 includes/class-gap-scheduler.php:154
+#: includes/class-gap-scheduler.php:166 includes/class-gap-scheduler.php:194
 msgid "Every 3 hours"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:130 includes/class-gap-scheduler.php:155
+#: includes/class-gap-scheduler.php:170 includes/class-gap-scheduler.php:195
 msgid "Every 6 hours"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:134 includes/class-gap-scheduler.php:158
+#: includes/class-gap-scheduler.php:174 includes/class-gap-scheduler.php:198
 msgid "Every 2 days"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:138 includes/class-gap-scheduler.php:159
+#: includes/class-gap-scheduler.php:178 includes/class-gap-scheduler.php:199
 msgid "Every 3 days"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:143
+#: includes/class-gap-scheduler.php:183
 msgid "Once weekly"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:152
+#: includes/class-gap-scheduler.php:192
 msgid "Once"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:153
+#: includes/class-gap-scheduler.php:193
 msgid "Hourly"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:156
+#: includes/class-gap-scheduler.php:196
 msgid "Twice daily"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:157
+#: includes/class-gap-scheduler.php:197
 msgid "Daily"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:160
+#: includes/class-gap-scheduler.php:200
 msgid "Weekly"
 msgstr ""
 
-#: includes/class-gap-scheduler.php:230
+#: includes/class-gap-scheduler.php:270
 msgid "Skipped: the previous run is still in progress."
 msgstr ""
 
 #. translators: %s: error message.
-#: includes/class-gap-scheduler.php:242
+#: includes/class-gap-scheduler.php:282
 #, php-format
 msgid "Exception: %s"
 msgstr ""

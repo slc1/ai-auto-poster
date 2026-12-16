@@ -24,12 +24,45 @@ class GAP_Scheduler {
 		return (bool) wp_next_scheduled( self::HOOK_IMAGE, array( (int) $post_id ) );
 	}
 
+	const IMAGE_ATTEMPTS    = 3;
+	const IMAGE_RETRY_DELAY = 900; // 15 minutes: long enough for a busy Horde queue to move.
+
 	/** @return bool False when this post is already queued. */
-	public static function queue_image( $post_id ) {
+	public static function queue_image( $post_id, $delay = 0 ) {
 		if ( self::image_queued( $post_id ) ) {
 			return false;
 		}
-		return true === wp_schedule_single_event( time(), self::HOOK_IMAGE, array( (int) $post_id ), true );
+		return true === wp_schedule_single_event( time() + (int) $delay, self::HOOK_IMAGE, array( (int) $post_id ), true );
+	}
+
+	/**
+	 * Re-queues an image the service was too busy to make.
+	 *
+	 * @return int Unix time of the next attempt, or 0 when the attempts are used up.
+	 */
+	public static function retry_image( $post_id ) {
+		$attempt = (int) get_post_meta( $post_id, '_gap_image_attempts', true ) + 1;
+		if ( $attempt >= self::IMAGE_ATTEMPTS ) {
+			delete_post_meta( $post_id, '_gap_image_attempts' );
+			return 0;
+		}
+		update_post_meta( $post_id, '_gap_image_attempts', $attempt );
+		return self::queue_image( $post_id, self::IMAGE_RETRY_DELAY ) ? time() + self::IMAGE_RETRY_DELAY : 0;
+	}
+
+	/** Shared log suffix: when the next attempt runs, or that there are no attempts left. */
+	public static function retry_note( $post_id, $next ) {
+		if ( ! $next ) {
+			/* translators: %d: number of attempts. */
+			return sprintf( __( 'No more automatic attempts (%d made).', 'ai-auto-poster' ), self::IMAGE_ATTEMPTS );
+		}
+		return sprintf(
+			/* translators: 1: time, e.g. "14:05", 2: attempt number, 3: number of attempts. */
+			__( 'Will try again at %1$s (attempt %2$d of %3$d).', 'ai-auto-poster' ),
+			wp_date( 'H:i', $next ),
+			(int) get_post_meta( $post_id, '_gap_image_attempts', true ) + 1,
+			self::IMAGE_ATTEMPTS
+		);
 	}
 
 	public static function run_image( $post_id ) {
@@ -47,11 +80,18 @@ class GAP_Scheduler {
 		$title   = get_the_title( $post_id );
 		try {
 			$res = GAP_Generator::add_image_to_post( $post_id );
-			if ( is_wp_error( $res ) ) {
+			if ( GAP_Image_Client::is_retryable( $res ) ) {
+				$next = self::retry_image( $post_id );
+				/* translators: 1: post title, 2: error message. */
+				$msg = sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ) . ' ' . self::retry_note( $post_id, $next );
+				GAP_DB::log( $task_id, $next ? 'warning' : 'error', $msg, $post_id );
+			} elseif ( is_wp_error( $res ) ) {
+				delete_post_meta( $post_id, '_gap_image_attempts' );
 				GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ), $post_id );
 			} elseif ( ! $res['attachment'] ) {
 				GAP_DB::log( $task_id, 'info', /* translators: %s: post title. */ sprintf( __( 'Image for "%s": the post already has a featured image.', 'ai-auto-poster' ), $title ), $post_id );
 			} else {
+				delete_post_meta( $post_id, '_gap_image_attempts' );
 				$ids = implode( ', ', array_map( static function ( $id ) { return '#' . $id; }, $res['posts'] ) );
 				/* translators: 1: post title, 2: post IDs, e.g. "#12, #13". */
 				$msg = sprintf( __( 'Image for "%1$s": set as the featured image of %2$s', 'ai-auto-poster' ), $title, $ids );
