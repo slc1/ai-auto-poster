@@ -8,35 +8,21 @@ class GAP_Generator {
 	const TRIM_TARGET    = 1.1;
 
 	/* =========================================================
-	 * Languages (Polylang)
+	 * Languages (Polylang or WPML, see GAP_Lang)
 	 * ======================================================= */
 
+	/** Whether a multilingual plugin (Polylang or WPML) is active. */
 	public static function polylang_active() {
-		return function_exists( 'pll_languages_list' ) && function_exists( 'pll_default_language' );
+		return GAP_Lang::active();
 	}
 
-	/**
-	 * @return array slug => [ 'name' => string, 'locale' => string ]; empty without Polylang.
-	 */
+	/** @return array code => [ 'name' => string, 'locale' => string ]; empty on a single-language site. */
 	public static function languages() {
-		if ( ! self::polylang_active() ) {
-			return array();
-		}
-		$slugs   = (array) pll_languages_list( array( 'fields' => 'slug' ) );
-		$names   = (array) pll_languages_list( array( 'fields' => 'name' ) );
-		$locales = (array) pll_languages_list( array( 'fields' => 'locale' ) );
-		$out     = array();
-		foreach ( $slugs as $i => $slug ) {
-			$out[ $slug ] = array(
-				'name'   => $names[ $i ] ?? $slug,
-				'locale' => $locales[ $i ] ?? $slug,
-			);
-		}
-		return $out;
+		return GAP_Lang::languages();
 	}
 
 	/**
-	 * Languages a task publishes in, primary first. Returns [''] when Polylang is off.
+	 * Languages a task publishes in, primary first. Returns [''] on a single-language site.
 	 *
 	 * @param string $csv Comma-separated slugs; empty = all languages.
 	 * @return string[]
@@ -50,14 +36,14 @@ class GAP_Generator {
 		if ( ! $wanted ) {
 			$wanted = $all;
 		}
-		$default = pll_default_language();
+		$default = GAP_Lang::default_language();
 		if ( in_array( $default, $wanted, true ) ) {
 			$wanted = array_merge( array( $default ), array_values( array_diff( $wanted, array( $default ) ) ) );
 		}
 		return $wanted;
 	}
 
-	/** Human/model-readable language name: the Polylang name followed by the locale, e.g. "Ukrainian (uk)". */
+	/** Human/model-readable language name: the language name followed by the locale, e.g. "Ukrainian (uk)". */
 	public static function language_label( $slug ) {
 		$langs = self::languages();
 		if ( $slug && isset( $langs[ $slug ] ) ) {
@@ -99,10 +85,7 @@ class GAP_Generator {
 			'meta_value'       => (string) (int) $task_id,
 			'suppress_filters' => false,
 		);
-		if ( self::polylang_active() ) {
-			$args['lang'] = '';
-		}
-		return wp_list_pluck( get_posts( $args ), 'post_title' );
+		return wp_list_pluck( get_posts( GAP_Lang::all_languages_query( $args ) ), 'post_title' );
 	}
 
 	/* =========================================================
@@ -467,7 +450,7 @@ class GAP_Generator {
 	/**
 	 * Runs $fn while Cyr2Lat transliterates slugs with the table of the post's language.
 	 * Without this, Cyr2Lat falls back to the site/user locale in cron and AJAX requests
-	 * (it only detects the Polylang language from post editor requests), so e.g. the Ukrainian
+	 * (it only detects the post's language from post editor requests), so e.g. the Ukrainian
 	 * letter "ye" (U+0454) in a title stays percent-encoded when the site locale's table lacks it.
 	 */
 	public static function with_slug_locale( $lang, callable $fn ) {
@@ -486,7 +469,7 @@ class GAP_Generator {
 		}
 	}
 
-	/** Cyr2Lat table key for a Polylang language: WordPress locales, where Ukrainian is "uk", not "uk_UA". */
+	/** Cyr2Lat table key for a language: WordPress locales, where Ukrainian is "uk", not "uk_UA". */
 	private static function slug_locale( $lang ) {
 		$langs = self::languages();
 		if ( ! $lang || ! isset( $langs[ $lang ] ) ) {
@@ -499,8 +482,8 @@ class GAP_Generator {
 	private static function insert_post( array $article, array $o ) {
 		$lang     = (string) ( $o['lang'] ?? '' );
 		$category = (int) ( $o['category'] ?? 0 );
-		if ( $category && $lang && function_exists( 'pll_get_term' ) ) {
-			$category = (int) pll_get_term( $category, $lang );
+		if ( $category && $lang && GAP_Lang::active() ) {
+			$category = GAP_Lang::term_in( $category, $lang, 'category' );
 		}
 
 		$source  = $o['source'] ?? null; // Original of a translation: type, parent, order and other terms carry over.
@@ -521,20 +504,17 @@ class GAP_Generator {
 			$postarr['menu_order'] = (int) ( $source->menu_order ?? 0 );
 			if ( ! empty( $source->post_parent ) ) {
 				// The parent in the new language, if it has been translated already.
-				$parent = $lang && function_exists( 'pll_get_post' ) ? (int) pll_get_post( $source->post_parent, $lang ) : 0;
+				$parent = $lang ? GAP_Lang::post_in( $source->post_parent, $lang ) : 0;
 				if ( $parent ) {
 					$postarr['post_parent'] = $parent;
 				}
 			}
 		}
 
-		if ( $lang && function_exists( 'pll_insert_post' ) ) {
-			$post_id = pll_insert_post( $postarr, $lang );
+		if ( $lang ) {
+			$post_id = GAP_Lang::insert_post( $postarr, $lang );
 		} else {
 			$post_id = wp_insert_post( wp_slash( $postarr ), true );
-			if ( ! is_wp_error( $post_id ) && $lang && function_exists( 'pll_set_post_language' ) ) {
-				pll_set_post_language( $post_id, $lang );
-			}
 		}
 		if ( is_wp_error( $post_id ) ) {
 			return $post_id;
@@ -574,7 +554,7 @@ class GAP_Generator {
 		return (int) $post_id;
 	}
 
-	/** Tags must belong to the post's language, otherwise Polylang shows them in the wrong language. */
+	/** Tags must belong to the post's language, otherwise the multilingual plugin shows them in the wrong language. */
 	/**
 	 * Terms of the source's other taxonomies (categories and tags are handled separately): translated
 	 * taxonomies get the term's translation, when one exists; untranslated taxonomies the same term.
@@ -589,10 +569,10 @@ class GAP_Generator {
 			if ( is_wp_error( $terms ) || ! $terms ) {
 				continue;
 			}
-			$translated = $lang && function_exists( 'pll_is_translated_taxonomy' ) && pll_is_translated_taxonomy( $tax );
+			$translated = $lang && GAP_Lang::is_translated_taxonomy( $tax );
 			$ids        = array();
 			foreach ( $terms as $term_id ) {
-				$id = $translated ? (int) pll_get_term( $term_id, $lang ) : (int) $term_id;
+				$id = $translated ? GAP_Lang::term_in( $term_id, $lang, $tax ) : (int) $term_id;
 				if ( $id ) {
 					$ids[] = $id;
 				}
@@ -610,36 +590,20 @@ class GAP_Generator {
 	private static function assign_tags( $post_id, array $tags, $lang ) {
 		$ids = array();
 		foreach ( $tags as $name ) {
-			if ( $lang && self::polylang_active() ) {
-				$found = get_terms(
-					array(
-						'taxonomy'   => 'post_tag',
-						'name'       => $name,
-						'hide_empty' => false,
-						'lang'       => $lang,
-						'fields'     => 'ids',
-						'number'     => 1,
-					)
-				);
-				if ( ! is_wp_error( $found ) && $found ) {
-					$ids[] = (int) $found[0];
-					continue;
-				}
-				$term = function_exists( 'pll_insert_term' ) ? pll_insert_term( $name, 'post_tag', $lang ) : wp_insert_term( $name, 'post_tag' );
-				if ( ! is_wp_error( $term ) ) {
-					if ( ! function_exists( 'pll_insert_term' ) && function_exists( 'pll_set_term_language' ) ) {
-						pll_set_term_language( (int) $term['term_id'], $lang );
-					}
-					$ids[] = (int) $term['term_id'];
+			if ( $lang && GAP_Lang::active() ) {
+				$id = GAP_Lang::find_term( $name, 'post_tag', $lang );
+				if ( ! $id ) {
+					$id = GAP_Lang::insert_term( $name, 'post_tag', $lang );
 				}
 			} else {
 				$term = term_exists( $name, 'post_tag' );
 				if ( ! $term ) {
 					$term = wp_insert_term( $name, 'post_tag' );
 				}
-				if ( ! is_wp_error( $term ) && $term ) {
-					$ids[] = (int) $term['term_id'];
-				}
+				$id = ! is_wp_error( $term ) && $term ? (int) $term['term_id'] : 0;
+			}
+			if ( $id ) {
+				$ids[] = $id;
 			}
 		}
 		if ( $ids ) {
@@ -662,7 +626,7 @@ class GAP_Generator {
 	 * Creates the posts of every language, links them as translations, attaches the image,
 	 * and only then publishes, so a published post never appears without its image.
 	 *
-	 * @param array      $articles lang slug ('' without Polylang) => article; primary first.
+	 * @param array      $articles lang code ('' on a single-language site) => article; primary first.
 	 * @param array      $o        { status, author, category, task_id, keywords }
 	 * @param array|null $image    Result of generate_image(), or null.
 	 * @return array|WP_Error { posts: lang => post_id, warnings: string[], attachment_id: int }
@@ -685,9 +649,7 @@ class GAP_Generator {
 			$primary        = false;
 		}
 
-		if ( count( $posts ) > 1 && function_exists( 'pll_save_post_translations' ) ) {
-			pll_save_post_translations( $posts );
-		}
+		GAP_Lang::link_posts( $posts );
 
 		$attachment_id = 0;
 		if ( $image ) {
@@ -804,7 +766,7 @@ class GAP_Generator {
 	}
 
 	/**
-	 * Generates a featured image and sets it on the post and on its Polylang translations.
+	 * Generates a featured image and sets it on the post and on its translations.
 	 * A translation gets it when it has no image, or (with $replace) when it shows the post's old image
 	 * or another image made by this plugin; an image chosen by hand for a translation is kept.
 	 *
@@ -842,7 +804,7 @@ class GAP_Generator {
 		}
 
 		do_action( 'gap_progress', __( 'Saving the image', 'ai-auto-poster' ) );
-		$lang          = self::polylang_active() ? (string) pll_get_post_language( $post->ID ) : '';
+		$lang          = GAP_Lang::post_language( $post->ID );
 		$attachment_id = self::with_slug_locale(
 			$lang,
 			function () use ( $img, $post ) {
@@ -854,8 +816,8 @@ class GAP_Generator {
 		}
 
 		$targets = array( (int) $post->ID );
-		if ( $lang && function_exists( 'pll_get_post_translations' ) ) {
-			foreach ( (array) pll_get_post_translations( $post->ID ) as $tr_id ) {
+		if ( $lang ) {
+			foreach ( GAP_Lang::post_translations( $post->ID ) as $tr_id ) {
 				$tr_id = (int) $tr_id;
 				if ( ! $tr_id || $tr_id === (int) $post->ID || ! get_post( $tr_id ) ) {
 					continue;
@@ -879,13 +841,13 @@ class GAP_Generator {
 	}
 
 	/**
-	 * @return string[] Polylang slugs the post has no translation in.
+	 * @return string[] Language codes the post has no translation in.
 	 */
 	public static function missing_languages( $post_id ) {
-		if ( ! self::polylang_active() || ! function_exists( 'pll_get_post_translations' ) || ! pll_get_post_language( $post_id ) ) {
+		if ( ! GAP_Lang::active() || ! GAP_Lang::is_translated_type( get_post_type( $post_id ) ) || '' === GAP_Lang::post_language( $post_id ) ) {
 			return array();
 		}
-		$existing = array_filter( (array) pll_get_post_translations( $post_id ), 'get_post' );
+		$existing = array_filter( GAP_Lang::post_translations( $post_id ), 'get_post' );
 		return array_values( array_diff( array_keys( self::languages() ), array_keys( $existing ) ) );
 	}
 
@@ -900,9 +862,9 @@ class GAP_Generator {
 		if ( ! $post || ! GAP_Plugin::supports_type( $post->post_type ) ) {
 			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
 		}
-		$source_lang = self::polylang_active() ? (string) pll_get_post_language( $post->ID ) : '';
+		$source_lang = GAP_Lang::post_language( $post->ID );
 		if ( '' === $source_lang ) {
-			return new WP_Error( 'gap_no_lang', __( 'The post has no Polylang language.', 'ai-auto-poster' ) );
+			return new WP_Error( 'gap_no_lang', __( 'The post has no language set in the multilingual plugin.', 'ai-auto-poster' ) );
 		}
 		$missing = self::missing_languages( $post->ID );
 		if ( ! $missing ) {
@@ -936,7 +898,8 @@ class GAP_Generator {
 		// would strip iframes/embeds from the source. Keep them only if the source author could post them.
 		$trusted = user_can( (int) $post->post_author, 'unfiltered_html' );
 
-		$translations = (array) pll_get_post_translations( $post->ID );
+		// Source first: WPML links the others to it.
+		$translations = array( $source_lang => (int) $post->ID ) + GAP_Lang::post_translations( $post->ID );
 		$created      = array();
 		$warnings     = array();
 		foreach ( $missing as $lang ) {
@@ -960,7 +923,7 @@ class GAP_Generator {
 			$created[ $lang ]      = $new_id;
 			$translations[ $lang ] = $new_id;
 			// Link after each language, so a run cut short still leaves the finished ones attached.
-			pll_save_post_translations( $translations );
+			GAP_Lang::link_posts( $translations );
 
 			$thumb = (int) get_post_thumbnail_id( $post->ID );
 			if ( $thumb ) {

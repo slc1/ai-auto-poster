@@ -46,6 +46,7 @@ class GAP_Plugin { static function supports_type($t){ return in_array($t, $GLOBA
 class FakeClient { function chat($msgs,$model,$extra){ $GLOBALS['sent']=$msgs[1]['content'];
   if (!empty($GLOBALS['reply'])) return ['content'=>$GLOBALS['reply'],'finish_reason'=>'stop','usage'=>[]];
   return ['content'=>"===TITLE===\nАудит безопасности\n===CONTENT===\n<h2>Введение</h2><p>Текст \"в кавычках\".</p>\n===EXCERPT===\nКратко\n===META_DESCRIPTION===\nОписание\n===FOCUS_KEYWORD===\nаудит безопасности\n===TAGS===\nаудит, безопасность\n===END===",'finish_reason'=>'stop','usage'=>[]]; } }
+require GAP_TEST_PLUGIN.'/includes/class-gap-lang.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-generator.php';
 
 ok(GAP_Generator::missing_languages(10)===['ru'], 'missing = ru');

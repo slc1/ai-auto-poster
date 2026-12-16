@@ -23,6 +23,7 @@ require_once GAP_DIR . 'includes/class-gap-plugin.php';
 require_once GAP_DIR . 'includes/class-gap-db.php';
 require_once GAP_DIR . 'includes/class-gap-ai-client.php';
 require_once GAP_DIR . 'includes/class-gap-image-client.php';
+require_once GAP_DIR . 'includes/class-gap-lang.php';
 require_once GAP_DIR . 'includes/class-gap-generator.php';
 require_once GAP_DIR . 'includes/class-gap-scheduler.php';
 require_once GAP_DIR . 'includes/class-gap-jobs.php';

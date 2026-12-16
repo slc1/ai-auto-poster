@@ -7,6 +7,7 @@ function apply_filters($h,$v){ foreach($GLOBALS['filters'][$h]??[] as $cb) $v=$c
 function get_locale(){ return 'ru_RU'; }
 function pll_languages_list($a){ $d=['slug'=>['uk','ru','en'],'name'=>['Українська','Русский','English'],'locale'=>['uk','ru_RU','en_US']]; return $d[$a['fields']]; }
 function pll_default_language(){ return 'uk'; }
+require GAP_TEST_PLUGIN.'/includes/class-gap-lang.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-generator.php';
 require gap_test_cyr2lat().'/src/php/ConversionTables.php';
 $slug = function(){ $t=\CyrToLat\ConversionTables::get(apply_filters('ctl_locale', get_locale())); return strtr(mb_strtolower('Аудит безпеки підприємства'), $t); };

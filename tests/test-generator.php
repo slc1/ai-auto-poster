@@ -6,6 +6,7 @@ function wp_strip_all_tags($s){ return trim(strip_tags($s)); }
 function wp_kses_post($s){ return preg_replace('#<script.*?</script>#is','',$s); }
 function sanitize_text_field($s){ return trim(preg_replace('/\s+/',' ',strip_tags((string)$s))); }
 function sanitize_textarea_field($s){ return trim(strip_tags((string)$s)); }
+require GAP_TEST_PLUGIN.'/includes/class-gap-lang.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-generator.php';
 
 // fit_length: within tolerance -> unchanged

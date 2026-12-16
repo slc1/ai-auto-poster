@@ -53,6 +53,7 @@ class GAP_Plugin {
 	static function images_problem(){ return $GLOBALS['problem']; }
 }
 class GAP_Image_Client { static function generate($p){ $GLOBALS['prompts'][]=$p; return $GLOBALS['image']; } }
+require GAP_TEST_PLUGIN.'/includes/class-gap-lang.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-generator.php';
 
 // Prompt written by the text model; image set on the post and the translation without one.

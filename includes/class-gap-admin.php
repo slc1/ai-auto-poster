@@ -193,10 +193,10 @@ class GAP_Admin {
 	private static function language_checkboxes( $name, array $checked ) {
 		$langs = GAP_Generator::languages();
 		if ( ! $langs ) {
-			echo '<p class="description">' . esc_html__( 'Polylang is not active: posts are created in one language (set by the prompt).', 'ai-auto-poster' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'No multilingual plugin (Polylang or WPML) is active: posts are created in one language (set by the prompt).', 'ai-auto-poster' ) . '</p>';
 			return;
 		}
-		$default = pll_default_language();
+		$default = GAP_Lang::default_language();
 		foreach ( $langs as $slug => $l ) {
 			printf(
 				'<label class="gap-lang"><input type="checkbox" name="%s[]" value="%s" %s> %s%s</label> ',
@@ -207,7 +207,7 @@ class GAP_Admin {
 				$slug === $default ? ' <em>' . esc_html__( '(main)', 'ai-auto-poster' ) . '</em>' : ''
 			);
 		}
-		echo '<p class="description">' . esc_html__( 'The article is written in the main language (the Polylang default language if selected, otherwise the first selected one) and translated into the rest. The posts are linked as translations.', 'ai-auto-poster' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'The article is written in the main language (the site\'s default language if selected, otherwise the first selected one) and translated into the rest. The posts are linked as translations.', 'ai-auto-poster' ) . '</p>';
 	}
 
 	private static function category_dropdown( array $args ) {
@@ -220,10 +220,12 @@ class GAP_Admin {
 			),
 			$args
 		);
-		if ( GAP_Generator::polylang_active() ) {
-			$args['lang'] = pll_default_language();
-		}
-		wp_dropdown_categories( $args );
+		$args = GAP_Lang::default_language_terms_args( $args );
+		GAP_Lang::in_default_language(
+			function () use ( $args ) {
+				wp_dropdown_categories( $args );
+			}
+		);
 	}
 
 	/* =========================================================
@@ -440,7 +442,7 @@ class GAP_Admin {
 								)
 							);
 							?>
-							<p class="description"><?php esc_html_e( 'Other languages use the Polylang translation of the category.', 'ai-auto-poster' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Other languages use the translation of the category.', 'ai-auto-poster' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -497,7 +499,7 @@ class GAP_Admin {
 
 		$all_langs = array_keys( GAP_Generator::languages() );
 		$langs     = array_values( array_intersect( $all_langs, array_map( 'sanitize_key', (array) ( $p['languages'] ?? array() ) ) ) );
-		// All checked is stored as "all", so languages added to Polylang later are picked up too.
+		// All checked is stored as "all", so languages added to the multilingual plugin later are picked up too.
 		$langs_csv = ( ! $langs || count( $langs ) === count( $all_langs ) ) ? '' : implode( ',', $langs );
 
 		$recs     = GAP_Scheduler::recurrence_options();
@@ -654,7 +656,7 @@ class GAP_Admin {
 			printf(
 				'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
 				/* translators: %d: number of skipped posts. */
-				esc_html( sprintf( _n( '%d post skipped: it already has all languages, has no Polylang language, or is already queued.', '%d posts skipped: they already have all languages, have no Polylang language, or are already queued.', $skipped, 'ai-auto-poster' ), $skipped ) )
+				esc_html( sprintf( _n( '%d post skipped: it already has all languages, has no language set, or is already queued.', '%d posts skipped: they already have all languages, have no language set, or are already queued.', $skipped, 'ai-auto-poster' ), $skipped ) )
 			);
 		}
 	}
@@ -1446,7 +1448,7 @@ class GAP_Admin {
 							<?php foreach ( GAP_Plugin::post_type_options() as $slug => $label ) : ?>
 								<label class="gap-radio"><input type="checkbox" name="post_types[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $enabled, true ) ); ?>> <?php echo esc_html( $label ); ?> <code><?php echo esc_html( $slug ); ?></code></label><br>
 							<?php endforeach; ?>
-							<p class="description"><?php esc_html_e( 'Standard and custom post types that get the "Image" column, the AI Auto Poster box in the editor, image generation and "Translate into missing languages". Images need a type with featured images; translations need a type that Polylang translates. Generation tasks always create posts.', 'ai-auto-poster' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Standard and custom post types that get the "Image" column, the AI Auto Poster box in the editor, image generation and "Translate into missing languages". Images need a type with featured images; translations need a type that Polylang or WPML translates. Generation tasks always create posts.', 'ai-auto-poster' ); ?></p>
 						</td>
 					</tr>
 					<tr><th colspan="2"><h2 class="gap-section"><?php esc_html_e( 'Images', 'ai-auto-poster' ); ?></h2></th></tr>

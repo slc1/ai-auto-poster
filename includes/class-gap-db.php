@@ -22,7 +22,7 @@ class GAP_DB {
 		$tasks   = self::tasks_table();
 		$logs    = self::logs_table();
 
-		// start_at / last_run are stored in GMT. languages: comma-separated Polylang slugs, empty = all languages.
+		// start_at / last_run are stored in GMT. languages: comma-separated language codes (Polylang slugs or WPML codes), empty = all languages.
 		dbDelta(
 			"CREATE TABLE {$tasks} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

@@ -5,9 +5,9 @@ A WordPress plugin that generates and publishes posts with AI on a WP-Cron sched
 - Text: **Groq** (key `gsk_…`) or **xAI Grok** (key `xai-…`). The provider is detected from the key.
 - Images (optional): **AI Horde** (free, no sign-up; volunteer GPUs, so it can take from 30 seconds to 20 minutes or more when busy; a free personal key gives priority over anonymous jobs, and images that time out are retried automatically), **Cloudflare Workers AI** (free daily allowance), **OpenAI** or **xAI**.
 - Tasks: master prompt + keywords, length in characters (the article always ends logically), publish or save as draft, image on/off, category, author, schedule.
-- **Polylang**: the article is written in the main language and translated into the others; the posts are linked as translations. A "Translate into missing languages" action in the Posts list works for any post.
+- **Polylang or WPML**: the article is written in the main language and translated into the others; the posts are linked as translations. Polylang is used when both are active. WPML support goes through its public hooks (`wpml_active_languages`, `wpml_set_element_language_details`, …) and is covered by tests against a simulated WPML only — check it on a staging site first. A "Translate into missing languages" action in the Posts list works for any post.
 - **Generate image**: the Posts list gets an "Image" column (it can be hidden in Screen Options) with the featured image thumbnail and a "Generate" / "Regenerate" link or the current progress, plus a bulk action; the post editor gets a button in the "AI Auto Poster" box of the post editor, while an image service is configured. The editor box shows the progress and puts the finished image into the editor's featured image field. The image description is the one saved when the post was generated, or is written by the text model from the title and text. The image is also set on the post's translations that have none. Posts that already have one can regenerate it (list and editor): the new image replaces the old one on the post and on translations that show the same or another generated image; an image chosen by hand for a translation is kept, and old images stay in the Media Library.
-- **Post types**: in Settings, choose the standard and custom post types (posts, pages, any registered type with an admin screen) that get the Image column, the editor box, image generation and "Translate into missing languages". Posts only by default. Translations keep the type, page template, menu order, the parent (when it is already translated) and the terms of other taxonomies, mapped to their translations where Polylang translates the taxonomy. Generation tasks always create posts.
+- **Post types**: in Settings, choose the standard and custom post types (posts, pages, any registered type with an admin screen) that get the Image column, the editor box, image generation and "Translate into missing languages". Posts only by default. Translations keep the type, page template, menu order, the parent (when it is already translated) and the terms of other taxonomies, mapped to their translations where Polylang or WPML translates the taxonomy. Generation tasks always create posts.
 - **Cyr2Lat**: slugs are transliterated with the table of the post's language.
 - **Yoast SEO**: meta description and focus keyphrase are filled in.
 - Test generation with a preview, and a run log. The log page also shows what is queued or running right now (task runs, translations, images) with the current step, e.g. the AI Horde queue position, and refreshes itself.
@@ -67,7 +67,7 @@ Deleting the plugin with the **Delete** button in wp-admin runs `uninstall.php`,
 
 ## Requirements
 
-WordPress 6.0+, PHP 7.4+. Optional: Polylang 3.7+, Cyr2Lat, Yoast SEO.
+WordPress 6.0+, PHP 7.4+. Optional: Polylang 3.7+ or WPML 4.5+, Cyr2Lat, Yoast SEO.
 
 ## License
 
