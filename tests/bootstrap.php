@@ -11,7 +11,9 @@ if ( 'cli' !== PHP_SAPI ) {
 	exit;
 }
 
-define( 'ABSPATH', __DIR__ . '/' );
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
 define( 'GAP_TEST_PLUGIN', dirname( __DIR__ ) );
 
 $GLOBALS['gap_test_failures'] = 0;

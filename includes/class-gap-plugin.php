@@ -34,6 +34,7 @@ class GAP_Plugin {
 		wp_unschedule_hook( GAP_Scheduler::HOOK );
 		wp_unschedule_hook( GAP_Scheduler::HOOK_NOW );
 		wp_unschedule_hook( GAP_Scheduler::HOOK_TRANSLATE );
+		wp_unschedule_hook( GAP_Scheduler::HOOK_IMAGE );
 	}
 
 	public static function default_master_prompt() {

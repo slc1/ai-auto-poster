@@ -537,6 +537,10 @@ class GAP_Generator {
 		if ( ! empty( $o['primary'] ) ) {
 			update_post_meta( $post_id, '_gap_primary', (string) (int) ( $o['task_id'] ?? 0 ) );
 		}
+		// Kept so a failed image can be regenerated later from the same description.
+		if ( '' !== (string) ( $article['image_prompt'] ?? '' ) ) {
+			update_post_meta( $post_id, '_gap_image_prompt', (string) $article['image_prompt'] );
+		}
 		if ( defined( 'WPSEO_VERSION' ) ) {
 			if ( $article['meta_description'] ) {
 				update_post_meta( $post_id, '_yoast_wpseo_metadesc', $article['meta_description'] );
@@ -694,6 +698,118 @@ class GAP_Generator {
 				kses_init_filters();
 			}
 		}
+	}
+
+	/**
+	 * Image description for an existing post: the one saved at generation time, otherwise one written
+	 * by the text model from the title and text, otherwise the title itself.
+	 *
+	 * @return array { prompt: string, warning: string }
+	 */
+	public static function image_prompt_for_post( $post ) {
+		$saved = trim( (string) get_post_meta( $post->ID, '_gap_image_prompt', true ) );
+		if ( '' !== $saved ) {
+			return array(
+				'prompt'  => $saved,
+				'warning' => '',
+			);
+		}
+
+		$title = wp_strip_all_tags( (string) $post->post_title );
+		$text  = mb_substr( trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( $post->post_excerpt ?: $post->post_content ) ) ) ), 0, 1500 );
+		$res   = GAP_Plugin::client()->chat(
+			array(
+				array(
+					'role'    => 'system',
+					'content' => 'You write prompts for an image generator. Reply with the prompt only: one paragraph in English, up to 60 words, no quotes, no preamble.',
+				),
+				array(
+					'role'    => 'user',
+					'content' => "Describe a realistic illustration for this blog article. The image must contain no text, letters, logos or watermarks.\n\nTitle: {$title}\n\nText: {$text}",
+				),
+			),
+			GAP_Plugin::settings()['text_model'],
+			array( 'temperature' => 0.7 )
+		);
+		$prompt = is_wp_error( $res ) ? '' : trim( wp_strip_all_tags( (string) $res['content'] ), " \t\n\r\"'" );
+		if ( '' !== $prompt ) {
+			return array(
+				'prompt'  => mb_substr( $prompt, 0, 1000 ),
+				'warning' => '',
+			);
+		}
+		return array(
+			'prompt'  => $title,
+			'warning' => is_wp_error( $res )
+				/* translators: %s: error message. */
+				? sprintf( __( 'Could not write an image description, the title was used instead: %s', 'ai-auto-poster' ), $res->get_error_message() )
+				: __( 'Could not write an image description, the title was used instead.', 'ai-auto-poster' ),
+		);
+	}
+
+	/**
+	 * Generates a featured image for a post that has none and sets it on the post and on its
+	 * Polylang translations that have none either.
+	 *
+	 * @return array|WP_Error { attachment: int (0 = skipped, the post already has one), posts: int[], warnings: string[] }
+	 */
+	public static function add_image_to_post( $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || 'post' !== $post->post_type ) {
+			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
+		}
+		if ( has_post_thumbnail( $post->ID ) ) {
+			return array(
+				'attachment' => 0,
+				'posts'      => array(),
+				'warnings'   => array(),
+			);
+		}
+		$problem = GAP_Plugin::images_problem();
+		if ( '' !== $problem ) {
+			return new WP_Error( 'gap_no_images', $problem );
+		}
+
+		$warnings = array();
+		$prompt   = self::image_prompt_for_post( $post );
+		if ( '' !== $prompt['warning'] ) {
+			$warnings[] = $prompt['warning'];
+		}
+		$img = self::generate_image( $prompt['prompt'] );
+		if ( is_wp_error( $img ) ) {
+			return $img;
+		}
+
+		$lang          = self::polylang_active() ? (string) pll_get_post_language( $post->ID ) : '';
+		$attachment_id = self::with_slug_locale(
+			$lang,
+			function () use ( $img, $post ) {
+				return self::save_image( $img, $post->post_title, $post->ID );
+			}
+		);
+		if ( is_wp_error( $attachment_id ) ) {
+			return $attachment_id;
+		}
+
+		$targets = array( (int) $post->ID );
+		if ( $lang && function_exists( 'pll_get_post_translations' ) ) {
+			foreach ( (array) pll_get_post_translations( $post->ID ) as $tr_id ) {
+				$tr_id = (int) $tr_id;
+				if ( $tr_id && $tr_id !== (int) $post->ID && get_post( $tr_id ) && ! has_post_thumbnail( $tr_id ) ) {
+					$targets[] = $tr_id;
+				}
+			}
+		}
+		foreach ( $targets as $id ) {
+			set_post_thumbnail( $id, $attachment_id );
+		}
+		update_post_meta( $post->ID, '_gap_image_prompt', $prompt['prompt'] );
+
+		return array(
+			'attachment' => (int) $attachment_id,
+			'posts'      => $targets,
+			'warnings'   => $warnings,
+		);
 	}
 
 	/**

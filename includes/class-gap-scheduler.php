@@ -10,6 +10,7 @@ class GAP_Scheduler {
 	const HOOK     = 'gap_run_task';
 	const HOOK_NOW       = 'gap_run_task_now';
 	const HOOK_TRANSLATE = 'gap_translate_post';
+	const HOOK_IMAGE     = 'gap_image_post';
 	const LOCK_TTL       = 1800;
 
 	public static function init() {
@@ -17,6 +18,57 @@ class GAP_Scheduler {
 		add_action( self::HOOK, array( __CLASS__, 'run' ) );
 		add_action( self::HOOK_NOW, array( __CLASS__, 'run_now' ) );
 		add_action( self::HOOK_TRANSLATE, array( __CLASS__, 'run_translation' ) );
+		add_action( self::HOOK_IMAGE, array( __CLASS__, 'run_image' ) );
+	}
+
+	public static function image_queued( $post_id ) {
+		return (bool) wp_next_scheduled( self::HOOK_IMAGE, array( (int) $post_id ) );
+	}
+
+	/** @return bool False when this post is already queued. */
+	public static function queue_image( $post_id ) {
+		if ( self::image_queued( $post_id ) ) {
+			return false;
+		}
+		return true === wp_schedule_single_event( time(), self::HOOK_IMAGE, array( (int) $post_id ), true );
+	}
+
+	public static function run_image( $post_id ) {
+		$post_id = (int) $post_id;
+		// A parallel run would generate (and pay for) a second image.
+		$lock = 'gap_img_lock_' . $post_id;
+		if ( get_transient( $lock ) ) {
+			return;
+		}
+		set_transient( $lock, time(), self::LOCK_TTL );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore
+		}
+		ignore_user_abort( true );
+
+		$task_id = (int) get_post_meta( $post_id, '_gap_task_id', true );
+		$title   = get_the_title( $post_id );
+		try {
+			$res = GAP_Generator::add_image_to_post( $post_id );
+			if ( is_wp_error( $res ) ) {
+				GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ), $post_id );
+			} elseif ( ! $res['attachment'] ) {
+				GAP_DB::log( $task_id, 'info', /* translators: %s: post title. */ sprintf( __( 'Image for "%s": the post already has a featured image.', 'ai-auto-poster' ), $title ), $post_id );
+			} else {
+				$ids = implode( ', ', array_map( static function ( $id ) { return '#' . $id; }, $res['posts'] ) );
+				/* translators: 1: post title, 2: post IDs, e.g. "#12, #13". */
+				$msg = sprintf( __( 'Image for "%1$s": set as the featured image of %2$s', 'ai-auto-poster' ), $title, $ids );
+				if ( $res['warnings'] ) {
+					/* translators: %s: list of warnings. */
+					$msg .= '. ' . sprintf( __( 'Warnings: %s', 'ai-auto-poster' ), implode( '; ', $res['warnings'] ) );
+				}
+				GAP_DB::log( $task_id, $res['warnings'] ? 'warning' : 'success', $msg, $post_id );
+			}
+		} catch ( Throwable $e ) {
+			GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
+		} finally {
+			delete_transient( $lock );
+		}
 	}
 
 	public static function translation_queued( $post_id ) {

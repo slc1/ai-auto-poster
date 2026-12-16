@@ -18,14 +18,17 @@ class GAP_Admin {
 		add_action( 'admin_post_gap_clear_logs', array( __CLASS__, 'handle_clear_logs' ) );
 
 		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_translate' ), 10, 2 );
+		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_image' ), 11, 2 );
 		add_filter( 'bulk_actions-edit-post', array( __CLASS__, 'bulk_action_register' ) );
 		add_filter( 'handle_bulk_actions-edit-post', array( __CLASS__, 'bulk_action_handle' ), 10, 3 );
 		add_action( 'admin_post_gap_translate', array( __CLASS__, 'handle_translate' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'translate_notice' ) );
+		add_action( 'admin_post_gap_image', array( __CLASS__, 'handle_image' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'image_notice' ) );
 		add_filter(
 			'removable_query_args',
 			static function ( $args ) {
-				return array_merge( $args, array( 'gap_tr_queued', 'gap_tr_skipped' ) );
+				return array_merge( $args, array( 'gap_tr_queued', 'gap_tr_skipped', 'gap_img_queued', 'gap_img_skipped' ) );
 			}
 		);
 
@@ -567,10 +570,16 @@ class GAP_Admin {
 		if ( current_user_can( self::CAP ) && GAP_Generator::polylang_active() ) {
 			$actions['gap_translate_missing'] = __( 'Translate into missing languages (AI Auto Poster)', 'ai-auto-poster' );
 		}
+		if ( current_user_can( self::CAP ) && GAP_Plugin::images_supported() ) {
+			$actions['gap_generate_image'] = __( 'Generate featured image (AI Auto Poster)', 'ai-auto-poster' );
+		}
 		return $actions;
 	}
 
 	public static function bulk_action_handle( $redirect, $action, $post_ids ) {
+		if ( 'gap_generate_image' === $action ) {
+			return self::bulk_image( $redirect, $post_ids );
+		}
 		if ( 'gap_translate_missing' !== $action || ! current_user_can( self::CAP ) ) {
 			return $redirect;
 		}
@@ -635,6 +644,99 @@ class GAP_Admin {
 				'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
 				/* translators: %d: number of skipped posts. */
 				esc_html( sprintf( _n( '%d post skipped: it already has all languages, has no Polylang language, or is already queued.', '%d posts skipped: they already have all languages, have no Polylang language, or are already queued.', $skipped, 'ai-auto-poster' ), $skipped ) )
+			);
+		}
+	}
+
+	/* =========================================================
+	 * Generate a featured image (Posts screen)
+	 * ======================================================= */
+
+	/** Shown only while image generation is configured, for posts without a featured image. */
+	private static function can_add_image( $post_id ) {
+		return 'post' === get_post_type( $post_id ) && ! has_post_thumbnail( $post_id ) && GAP_Plugin::images_supported();
+	}
+
+	public static function row_action_image( $actions, $post ) {
+		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) || has_post_thumbnail( $post->ID ) ) {
+			return $actions;
+		}
+		if ( GAP_Scheduler::image_queued( $post->ID ) ) {
+			$actions['gap_image'] = '<span class="gap-queued">' . esc_html__( 'Image queued…', 'ai-auto-poster' ) . '</span>';
+			return $actions;
+		}
+		if ( GAP_Plugin::images_supported() ) {
+			$url                  = wp_nonce_url( admin_url( 'admin-post.php?action=gap_image&post=' . (int) $post->ID ), 'gap_image_' . (int) $post->ID );
+			$actions['gap_image'] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Generate image', 'ai-auto-poster' ) );
+		}
+		return $actions;
+	}
+
+	private static function bulk_image( $redirect, $post_ids ) {
+		if ( ! current_user_can( self::CAP ) ) {
+			return $redirect;
+		}
+		$queued  = 0;
+		$skipped = 0;
+		foreach ( array_map( 'intval', (array) $post_ids ) as $id ) {
+			if ( self::can_add_image( $id ) && GAP_Scheduler::queue_image( $id ) ) {
+				++$queued;
+			} else {
+				++$skipped;
+			}
+		}
+		if ( $queued ) {
+			spawn_cron();
+		}
+		return add_query_arg(
+			array(
+				'gap_img_queued'  => $queued,
+				'gap_img_skipped' => $skipped,
+			),
+			$redirect
+		);
+	}
+
+	public static function handle_image() {
+		$id = (int) ( $_GET['post'] ?? 0 ); // phpcs:ignore
+		self::guard( 'gap_image_' . $id );
+		$queued = self::can_add_image( $id ) && GAP_Scheduler::queue_image( $id );
+		if ( $queued ) {
+			spawn_cron();
+		}
+		$back = wp_get_referer() ?: admin_url( 'edit.php' );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'gap_img_queued'  => $queued ? 1 : 0,
+					'gap_img_skipped' => $queued ? 0 : 1,
+				),
+				remove_query_arg( array( 'gap_img_queued', 'gap_img_skipped' ), $back )
+			)
+		);
+		exit;
+	}
+
+	public static function image_notice() {
+		if ( ! isset( $_GET['gap_img_queued'] ) ) { // phpcs:ignore
+			return;
+		}
+		$queued  = (int) $_GET['gap_img_queued']; // phpcs:ignore
+		$skipped = (int) ( $_GET['gap_img_skipped'] ?? 0 ); // phpcs:ignore
+		if ( $queued ) {
+			printf(
+				'<div class="notice notice-success is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
+				/* translators: %d: number of posts queued for image generation. */
+				esc_html( sprintf( _n( '%d post queued for image generation. The image will appear in a few minutes; see the AI Auto Poster log for the result.', '%d posts queued for image generation. Images will appear in a few minutes; see the AI Auto Poster log for the result.', $queued, 'ai-auto-poster' ), $queued ) ),
+				esc_url( admin_url( 'admin.php?page=gap-logs' ) ),
+				esc_html__( 'Log', 'ai-auto-poster' )
+			);
+		}
+		if ( $skipped ) {
+			printf(
+				'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+				/* translators: %d: number of skipped posts. */
+				esc_html( sprintf( _n( '%d post skipped: it already has a featured image, image generation is off in the settings, or it is already queued.', '%d posts skipped: they already have a featured image, image generation is off in the settings, or they are already queued.', $skipped, 'ai-auto-poster' ), $skipped ) )
 			);
 		}
 	}

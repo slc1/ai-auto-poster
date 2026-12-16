@@ -7,5 +7,6 @@ require_once __DIR__ . '/includes/class-gap-db.php';
 wp_unschedule_hook( 'gap_run_task' );
 wp_unschedule_hook( 'gap_run_task_now' );
 wp_unschedule_hook( 'gap_translate_post' );
+wp_unschedule_hook( 'gap_image_post' );
 GAP_DB::uninstall();
 delete_option( 'gap_settings' );
