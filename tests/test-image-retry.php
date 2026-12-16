@@ -22,4 +22,10 @@ $next = GAP_Scheduler::retry_image(5);
 ok(0===$next && 0===count($GLOBALS['events']) && !isset($GLOBALS['meta'][5]['_gap_image_attempts']), 'third failure -> no more attempts, counter cleared');
 ok(false!==strpos(GAP_Scheduler::retry_note(5,0),'No more automatic attempts'), 'final note');
 
+// Queue markers used by the editor box and by regeneration.
+$GLOBALS['events']=[]; $GLOBALS['meta']=[];
+ok(GAP_Scheduler::queue_image(8, 0, true), 'regenerate queued');
+ok(1===$GLOBALS['meta'][8]['_gap_image_replace'] && $GLOBALS['meta'][8]['_gap_image_pending']>0, 'replace flag and pending marker set');
+ok(GAP_Scheduler::queue_image(9) && !isset($GLOBALS['meta'][9]['_gap_image_replace']), 'plain generate has no replace flag');
+
 gap_test_done();

@@ -27,12 +27,24 @@ class GAP_Scheduler {
 	const IMAGE_ATTEMPTS    = 3;
 	const IMAGE_RETRY_DELAY = 900; // 15 minutes: long enough for a busy Horde queue to move.
 
-	/** @return bool False when this post is already queued. */
-	public static function queue_image( $post_id, $delay = 0 ) {
+	/**
+	 * @param bool $replace Regenerate: replace the current featured image. Kept on the post until the
+	 *                      job is over, so automatic retries keep regenerating too.
+	 * @return bool False when this post is already queued.
+	 */
+	public static function queue_image( $post_id, $delay = 0, $replace = false ) {
 		if ( self::image_queued( $post_id ) ) {
 			return false;
 		}
-		return true === wp_schedule_single_event( time() + (int) $delay, self::HOOK_IMAGE, array( (int) $post_id ), true );
+		if ( true !== wp_schedule_single_event( time() + (int) $delay, self::HOOK_IMAGE, array( (int) $post_id ), true ) ) {
+			return false;
+		}
+		if ( $replace ) {
+			update_post_meta( $post_id, '_gap_image_replace', 1 );
+		}
+		// Covers the moment between WP-Cron taking the event and the job starting, when neither shows.
+		update_post_meta( $post_id, '_gap_image_pending', time() );
+		return true;
 	}
 
 	/**
@@ -79,7 +91,7 @@ class GAP_Scheduler {
 		$task_id = (int) get_post_meta( $post_id, '_gap_task_id', true );
 		$title   = get_the_title( $post_id );
 		try {
-			$res = GAP_Generator::add_image_to_post( $post_id );
+			$res = GAP_Generator::add_image_to_post( $post_id, (bool) get_post_meta( $post_id, '_gap_image_replace', true ) );
 			if ( GAP_Image_Client::is_retryable( $res ) ) {
 				$next = self::retry_image( $post_id );
 				/* translators: 1: post title, 2: error message. */
@@ -105,6 +117,10 @@ class GAP_Scheduler {
 			self::image_log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
 		} finally {
 			GAP_Jobs::finish( 'image', $post_id );
+			if ( ! self::image_queued( $post_id ) ) {
+				delete_post_meta( $post_id, '_gap_image_pending' );
+				delete_post_meta( $post_id, '_gap_image_replace' );
+			}
 		}
 	}
 

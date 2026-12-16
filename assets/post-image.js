@@ -60,15 +60,17 @@
 		}
 		statusEl.textContent = text || '';
 		statusEl.className = 'gap-post-image-status' + (state.state === 'failed' ? ' gap-err' : '');
-		btn.hidden = busy || hasThumb;
+		btn.textContent = hasThumb ? C.i18n.regenerate : C.i18n.generate;
+		btn.hidden = busy;
 		spinner.classList.toggle('is-active', busy);
 	}
 
-	function request(action) {
+	function request(action, extra) {
 		var fd = new FormData();
 		fd.append('action', action);
 		fd.append('nonce', C.nonce);
 		fd.append('post', currentPostId());
+		Object.keys(extra || {}).forEach(function (k) { fd.append(k, extra[k]); });
 		return fetch(C.ajax, { method: 'POST', body: fd, credentials: 'same-origin' })
 			.then(function (r) { return r.json(); })
 			.then(function (json) {
@@ -100,8 +102,10 @@
 	}
 
 	btn.addEventListener('click', function () {
+		var replace = editorThumb() > 0;
+		if (replace && !window.confirm(C.i18n.confirm)) { return; }
 		btn.disabled = true;
-		request('gap_post_image')
+		request('gap_post_image', { replace: replace ? 1 : 0 })
 			.then(update)
 			.catch(function (err) {
 				state = { state: 'failed', text: C.i18n.error.replace('%s', err.message) };

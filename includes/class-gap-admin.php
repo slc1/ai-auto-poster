@@ -657,21 +657,43 @@ class GAP_Admin {
 	 * Generate a featured image (Posts screen)
 	 * ======================================================= */
 
-	/** Shown only while image generation is configured, for posts without a featured image. */
-	private static function can_add_image( $post_id ) {
-		return 'post' === get_post_type( $post_id ) && ! has_post_thumbnail( $post_id ) && GAP_Plugin::images_supported();
+	/**
+	 * Only while image generation is configured: "generate" for posts without a featured image,
+	 * "regenerate" ($replace) for posts with one.
+	 */
+	private static function can_add_image( $post_id, $replace = false ) {
+		return 'post' === get_post_type( $post_id )
+			&& has_post_thumbnail( $post_id ) === (bool) $replace
+			&& GAP_Plugin::images_supported();
+	}
+
+	/** A manual request starts a fresh series of attempts. */
+	private static function queue_manual_image( $post_id, $replace ) {
+		delete_post_meta( $post_id, '_gap_image_last' );
+		delete_post_meta( $post_id, '_gap_image_attempts' );
+		return GAP_Scheduler::queue_image( $post_id, 0, $replace );
 	}
 
 	public static function row_action_image( $actions, $post ) {
-		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) || has_post_thumbnail( $post->ID ) ) {
+		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) ) {
 			return $actions;
 		}
 		if ( GAP_Scheduler::image_queued( $post->ID ) ) {
 			$actions['gap_image'] = '<span class="gap-queued">' . esc_html__( 'Image queued…', 'ai-auto-poster' ) . '</span>';
 			return $actions;
 		}
-		if ( GAP_Plugin::images_supported() ) {
-			$url                  = wp_nonce_url( admin_url( 'admin-post.php?action=gap_image&post=' . (int) $post->ID ), 'gap_image_' . (int) $post->ID );
+		if ( ! GAP_Plugin::images_supported() ) {
+			return $actions;
+		}
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=gap_image&post=' . (int) $post->ID ), 'gap_image_' . (int) $post->ID );
+		if ( has_post_thumbnail( $post->ID ) ) {
+			$actions['gap_image'] = sprintf(
+				'<a href="%s" onclick="return confirm(\'%s\');">%s</a>',
+				esc_url( add_query_arg( 'replace', 1, $url ) ),
+				esc_js( __( 'Generate a new featured image? It replaces the current one on this post and on translations that show the same or a generated image. The old image stays in the Media Library.', 'ai-auto-poster' ) ),
+				esc_html__( 'Regenerate image', 'ai-auto-poster' )
+			);
+		} else {
 			$actions['gap_image'] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Generate image', 'ai-auto-poster' ) );
 		}
 		return $actions;
@@ -684,7 +706,7 @@ class GAP_Admin {
 		$queued  = 0;
 		$skipped = 0;
 		foreach ( array_map( 'intval', (array) $post_ids ) as $id ) {
-			if ( self::can_add_image( $id ) && GAP_Scheduler::queue_image( $id ) ) {
+			if ( self::can_add_image( $id ) && self::queue_manual_image( $id, false ) ) {
 				++$queued;
 			} else {
 				++$skipped;
@@ -705,7 +727,8 @@ class GAP_Admin {
 	public static function handle_image() {
 		$id = (int) ( $_GET['post'] ?? 0 ); // phpcs:ignore
 		self::guard( 'gap_image_' . $id );
-		$queued = self::can_add_image( $id ) && GAP_Scheduler::queue_image( $id );
+		$replace = ! empty( $_GET['replace'] ); // phpcs:ignore
+		$queued  = self::can_add_image( $id, $replace ) && self::queue_manual_image( $id, $replace );
 		if ( $queued ) {
 			spawn_cron();
 		}
@@ -736,7 +759,7 @@ class GAP_Admin {
 		echo '<style>#gap-post-image .gap-err{color:#d63638}#gap-post-image .spinner{float:none;margin:0 0 0 4px}</style>';
 		echo '<div id="gap-post-image" data-post="' . (int) $post->ID . '">';
 		echo '<p class="gap-post-image-status"></p>';
-		echo '<p><button type="button" class="button gap-post-image-btn" hidden>' . esc_html__( 'Generate image', 'ai-auto-poster' ) . '</button> <span class="spinner"></span></p>';
+		echo '<p><button type="button" class="button gap-post-image-btn" hidden></button> <span class="spinner"></span></p>';
 		echo '</div>';
 	}
 
@@ -760,6 +783,9 @@ class GAP_Admin {
 					'text'  => '',
 				),
 				'i18n'   => array(
+					'generate'   => __( 'Generate image', 'ai-auto-poster' ),
+					'regenerate' => __( 'Regenerate image', 'ai-auto-poster' ),
+					'confirm'    => __( 'Generate a new featured image? It replaces the current one on this post and on translations that show the same or a generated image. The old image stays in the Media Library.', 'ai-auto-poster' ),
 					'noImage'  => __( 'The post has no featured image.', 'ai-auto-poster' ),
 					'hasImage' => __( 'The post has a featured image.', 'ai-auto-poster' ),
 					'error'    => __( 'Error: %s', 'ai-auto-poster' ),
@@ -792,6 +818,13 @@ class GAP_Admin {
 					? __( 'Queued. Waiting for WP-Cron, which starts when the site gets a visit.', 'ai-auto-poster' )
 					/* translators: %s: time, e.g. "14:05". */
 					: sprintf( __( 'Queued, starts at %s.', 'ai-auto-poster' ), wp_date( 'H:i', max( $next, time() ) ) ),
+			);
+		}
+		$pending = (int) get_post_meta( $post_id, '_gap_image_pending', true );
+		if ( $pending && time() - $pending < GAP_Jobs::STALE ) {
+			return array(
+				'state' => 'queued',
+				'text'  => __( 'Starting…', 'ai-auto-poster' ),
 			);
 		}
 		$thumb = (int) get_post_thumbnail_id( $post_id );
@@ -833,16 +866,18 @@ class GAP_Admin {
 		if ( 'auto-draft' === $post->post_status ) {
 			wp_send_json_error( array( 'message' => __( 'Save the post first: the image is made from its saved title and text.', 'ai-auto-poster' ) ) );
 		}
-		if ( has_post_thumbnail( $post->ID ) ) {
+		$replace = ! empty( $_POST['replace'] ); // phpcs:ignore
+		if ( ! $replace && has_post_thumbnail( $post->ID ) ) {
 			wp_send_json_error( array( 'message' => __( 'The saved post already has a featured image. Remove it and update the post first.', 'ai-auto-poster' ) ) );
+		}
+		if ( $replace && ! has_post_thumbnail( $post->ID ) ) {
+			wp_send_json_error( array( 'message' => __( 'The saved post has no featured image to replace. Update the post first.', 'ai-auto-poster' ) ) );
 		}
 		$problem = GAP_Plugin::images_problem();
 		if ( '' !== $problem ) {
 			wp_send_json_error( array( 'message' => $problem ) );
 		}
-		delete_post_meta( $post->ID, '_gap_image_last' );
-		delete_post_meta( $post->ID, '_gap_image_attempts' );
-		if ( GAP_Scheduler::queue_image( $post->ID ) ) {
+		if ( self::queue_manual_image( $post->ID, $replace ) ) {
 			spawn_cron();
 		}
 		wp_send_json_success( self::post_image_status( $post->ID ) );

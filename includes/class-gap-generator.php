@@ -440,6 +440,8 @@ class GAP_Generator {
 			return $att_id;
 		}
 		update_post_meta( $att_id, '_wp_attachment_image_alt', $title );
+		// Lets a later regeneration replace this image on translations without touching hand-picked ones.
+		update_post_meta( $att_id, '_gap_generated', 1 );
 		return (int) $att_id;
 	}
 
@@ -748,17 +750,20 @@ class GAP_Generator {
 	}
 
 	/**
-	 * Generates a featured image for a post that has none and sets it on the post and on its
-	 * Polylang translations that have none either.
+	 * Generates a featured image and sets it on the post and on its Polylang translations.
+	 * A translation gets it when it has no image, or (with $replace) when it shows the post's old image
+	 * or another image made by this plugin; an image chosen by hand for a translation is kept.
 	 *
+	 * @param bool $replace Regenerate: replace the post's current featured image.
 	 * @return array|WP_Error { attachment: int (0 = skipped, the post already has one), posts: int[], warnings: string[] }
 	 */
-	public static function add_image_to_post( $post_id ) {
+	public static function add_image_to_post( $post_id, $replace = false ) {
 		$post = get_post( $post_id );
 		if ( ! $post || 'post' !== $post->post_type ) {
 			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
 		}
-		if ( has_post_thumbnail( $post->ID ) ) {
+		$old = (int) get_post_thumbnail_id( $post->ID );
+		if ( $old && ! $replace ) {
 			return array(
 				'attachment' => 0,
 				'posts'      => array(),
@@ -798,7 +803,11 @@ class GAP_Generator {
 		if ( $lang && function_exists( 'pll_get_post_translations' ) ) {
 			foreach ( (array) pll_get_post_translations( $post->ID ) as $tr_id ) {
 				$tr_id = (int) $tr_id;
-				if ( $tr_id && $tr_id !== (int) $post->ID && get_post( $tr_id ) && ! has_post_thumbnail( $tr_id ) ) {
+				if ( ! $tr_id || $tr_id === (int) $post->ID || ! get_post( $tr_id ) ) {
+					continue;
+				}
+				$tr_thumb = (int) get_post_thumbnail_id( $tr_id );
+				if ( ! $tr_thumb || ( $replace && ( $tr_thumb === $old || get_post_meta( $tr_thumb, '_gap_generated', true ) ) ) ) {
 					$targets[] = $tr_id;
 				}
 			}

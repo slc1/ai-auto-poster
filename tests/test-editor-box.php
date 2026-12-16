@@ -19,13 +19,13 @@ function get_post_meta($id,$k,$s=false){ return $GLOBALS['meta'][$id][$k] ?? '';
 function delete_post_meta($id,$k){ unset($GLOBALS['meta'][$id][$k]); }
 function wp_next_scheduled($h,$a){ return $GLOBALS['next'][$a[0]] ?? false; }
 class GAP_Plugin { static function images_problem(){ return $GLOBALS['problem']; } static function images_supported(){ return ''===$GLOBALS['problem']; } }
-class GAP_Scheduler { const HOOK_IMAGE='gap_image_post'; static function queue_image($id){ $GLOBALS['next'][$id]=time(); return true; } }
+class GAP_Scheduler { const HOOK_IMAGE='gap_image_post'; static function queue_image($id,$delay=0,$replace=false){ $GLOBALS['next'][$id]=time(); $GLOBALS['replace'][$id]=$replace; return true; } }
 require GAP_TEST_PLUGIN.'/includes/class-gap-jobs.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-admin.php';
 
 function reset_state(){
 	$GLOBALS['posts']=[ 5=>(object)['ID'=>5,'post_type'=>'post','post_status'=>'draft'], 6=>(object)['ID'=>6,'post_type'=>'post','post_status'=>'auto-draft'], 7=>(object)['ID'=>7,'post_type'=>'page','post_status'=>'publish'] ];
-	$GLOBALS['thumbs']=[]; $GLOBALS['meta']=[]; $GLOBALS['next']=[]; $GLOBALS['options']=[]; $GLOBALS['problem']=''; $GLOBALS['spawned']=false;
+	$GLOBALS['thumbs']=[]; $GLOBALS['meta']=[]; $GLOBALS['next']=[]; $GLOBALS['replace']=[]; $GLOBALS['options']=[]; $GLOBALS['problem']=''; $GLOBALS['spawned']=false;
 }
 function status($id){ $m=new ReflectionMethod('GAP_Admin','post_image_status'); return $m->invoke(null,$id); }
 function ajax($action,$id){ $_POST=['post'=>$id,'nonce'=>'x']; try { GAP_Admin::$action(); } catch (Json_Exit $e) { return $e; } return null; }
@@ -64,6 +64,20 @@ ok(!$r->ok && empty($GLOBALS['next']), 'saved post with an image refused');
 reset_state(); $GLOBALS['problem']='The OpenAI API key is not set.';
 $r=ajax('ajax_post_image',5);
 ok(!$r->ok && 'The OpenAI API key is not set.'===$r->data['message'], 'images not configured -> reason returned');
+
+// Regenerate.
+reset_state(); $GLOBALS['thumbs'][5]=44; $_POST=[];
+$r=(function(){ $_POST=['post'=>5,'nonce'=>'x','replace'=>1]; try { GAP_Admin::ajax_post_image(); } catch (Json_Exit $e) { return $e; } })();
+ok($r->ok && true===$GLOBALS['replace'][5], 'regenerate queued with the replace flag');
+reset_state();
+$r=(function(){ $_POST=['post'=>5,'nonce'=>'x','replace'=>1]; try { GAP_Admin::ajax_post_image(); } catch (Json_Exit $e) { return $e; } })();
+ok(!$r->ok && empty($GLOBALS['next']), 'regenerate refused when the saved post has no image');
+
+// Between WP-Cron taking the event and the job starting, the box keeps waiting instead of reporting "done".
+reset_state(); $GLOBALS['thumbs'][5]=44; $GLOBALS['meta'][5]['_gap_image_pending']=time();
+ok('queued'===status(5)['state'], 'pending marker -> still queued, not done');
+$GLOBALS['meta'][5]['_gap_image_pending']=time()-GAP_Jobs::STALE-1;
+ok('done'===status(5)['state'], 'old pending marker ignored');
 
 reset_state();
 $r=ajax('ajax_post_image',7);

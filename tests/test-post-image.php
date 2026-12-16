@@ -35,6 +35,7 @@ function reset_state() {
 function get_post($id){ return $GLOBALS['posts'][(int)$id] ?? null; }
 function has_post_thumbnail($id){ return !empty($GLOBALS['thumbs'][(int)$id]); }
 function set_post_thumbnail($id,$att){ $GLOBALS['thumbs'][(int)$id]=$att; }
+function get_post_thumbnail_id($id){ return $GLOBALS['thumbs'][(int)$id] ?? 0; }
 function get_post_meta($id,$k,$s=false){ return $GLOBALS['meta'][$id][$k] ?? ''; }
 function update_post_meta($id,$k,$v){ $GLOBALS['meta'][$id][$k]=$v; }
 function wp_tempnam($p){ return tempnam(sys_get_temp_dir(),'gap'); }
@@ -42,7 +43,7 @@ function media_handle_sideload($file,$post_id,$title){ $GLOBALS['sideloads']++; 
 function pll_languages_list($a){ $d=['slug'=>['uk','en','ru'],'name'=>['Українська','English','Русский'],'locale'=>['uk','en_US','ru_RU']]; return $d[$a['fields']]; }
 function pll_default_language(){ return 'uk'; }
 function pll_get_post_language($id){ return [10=>'uk',11=>'en',12=>'ru'][$id] ?? false; }
-function pll_get_post_translations($id){ return ['uk'=>10,'en'=>11,'ru'=>12]; }
+function pll_get_post_translations($id){ $t=['uk'=>10,'en'=>11,'ru'=>12]; if(isset($GLOBALS['posts'][13])) $t['de']=13; return $t; }
 
 class GAP_Chat { function chat($m,$model,$x){ $GLOBALS['chat_msgs']=$m; return is_array($GLOBALS['chat']) ? $GLOBALS['chat'] : $GLOBALS['chat']; } }
 class GAP_Plugin {
@@ -94,6 +95,28 @@ reset_state();
 $GLOBALS['image']=new WP_Error('x','AI Horde HTTP 503: Maintenance');
 $r = GAP_Generator::add_image_to_post(10);
 ok(is_wp_error($r) && 0===$GLOBALS['sideloads'] && empty($GLOBALS['thumbs'][10]), 'image error -> nothing saved');
+
+// Generated attachments are marked.
+reset_state();
+GAP_Generator::add_image_to_post(10);
+ok(1===($GLOBALS['meta'][321]['_gap_generated'] ?? 0), 'new attachment marked as generated');
+
+// Regenerate: replaces the post's image, the translation sharing it and a generated one; keeps a hand-picked one.
+reset_state();
+$GLOBALS['posts'][13]=(object)['ID'=>13,'post_type'=>'post','post_title'=>'Audyt'];
+$GLOBALS['thumbs']=[10=>200, 11=>200, 12=>500, 13=>300];
+$GLOBALS['meta'][300]['_gap_generated']=1;   // de: an earlier generated image
+$r = GAP_Generator::add_image_to_post(10, true);
+ok(!is_wp_error($r) && 321===$r['attachment'], 'regenerate creates a new image');
+ok(321===$GLOBALS['thumbs'][10] && 321===$GLOBALS['thumbs'][11], 'post and translation with the same image updated');
+ok(321===$GLOBALS['thumbs'][13], 'translation with an older generated image updated');
+ok(500===$GLOBALS['thumbs'][12], 'hand-picked translation image kept');
+
+// Without the replace flag an existing image is never replaced.
+reset_state();
+$GLOBALS['thumbs'][10]=200;
+$r = GAP_Generator::add_image_to_post(10);
+ok(0===$r['attachment'] && 200===$GLOBALS['thumbs'][10], 'plain generate skips a post that has an image');
 
 // Not a post.
 reset_state();
