@@ -12,6 +12,7 @@ class GAP_Plugin {
 			GAP_DB::install();
 		}
 		GAP_Scheduler::init();
+		GAP_Jobs::init();
 		if ( is_admin() ) {
 			GAP_Admin::init();
 		}

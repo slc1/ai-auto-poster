@@ -25,6 +25,7 @@ require_once GAP_DIR . 'includes/class-gap-ai-client.php';
 require_once GAP_DIR . 'includes/class-gap-image-client.php';
 require_once GAP_DIR . 'includes/class-gap-generator.php';
 require_once GAP_DIR . 'includes/class-gap-scheduler.php';
+require_once GAP_DIR . 'includes/class-gap-jobs.php';
 require_once GAP_DIR . 'includes/class-gap-admin.php';
 
 register_activation_hook( __FILE__, array( 'GAP_Plugin', 'activate' ) );

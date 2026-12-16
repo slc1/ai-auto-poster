@@ -45,3 +45,7 @@ function esc_html__( $s, $d = null ) { return $s; }
 function esc_attr__( $s, $d = null ) { return $s; }
 function _n( $s, $p, $n, $d = null ) { return 1 == $n ? $s : $p; }
 function _x( $s, $c, $d = null ) { return $s; }
+
+// Records actions so tests can check progress reports (gap_progress).
+$GLOBALS['gap_actions'] = array();
+function do_action( $hook, ...$args ) { $GLOBALS['gap_actions'][] = array( $hook, $args ); }

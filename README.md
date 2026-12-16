@@ -9,7 +9,7 @@ A WordPress plugin that generates and publishes posts with AI on a WP-Cron sched
 - **Generate image**: posts without a featured image get a "Generate image" action (and a bulk action) in the Posts list while an image service is configured. The image description is the one saved when the post was generated, or is written by the text model from the title and text. The image is also set on the post's translations that have none.
 - **Cyr2Lat**: slugs are transliterated with the table of the post's language.
 - **Yoast SEO**: meta description and focus keyphrase are filled in.
-- Test generation with a preview, and a run log.
+- Test generation with a preview, and a run log. The log page also shows what is queued or running right now (task runs, translations, images) with the current step, e.g. the AI Horde queue position, and refreshes itself.
 
 The interface is in English with a Ukrainian translation included. WordPress picks the language from **Settings → General → Site Language**, or from the user's own **Language** in their profile.
 

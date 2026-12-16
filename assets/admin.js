@@ -96,6 +96,30 @@
 	/* ---------- Test generation ---------- */
 
 	var form = $('#gap-test-form');
+	// Log page: refresh the "In progress" block while something is queued or running, and reload
+	// the page once it empties so the finished jobs' log entries show up.
+	var jobs = $('#gap-jobs');
+	if (jobs) {
+		var jobCount = function () {
+			var box = $('.gap-jobs', jobs);
+			return box ? parseInt(box.getAttribute('data-count'), 10) || 0 : 0;
+		};
+		var pollJobs = function () {
+			post('gap_jobs', {})
+				.then(function (d) {
+					var before = jobCount();
+					jobs.innerHTML = d.html;
+					if (before > 0 && jobCount() === 0) {
+						window.location.reload();
+						return;
+					}
+					if (jobCount() > 0) { setTimeout(pollJobs, 10000); }
+				})
+				.catch(function () { setTimeout(pollJobs, 30000); });
+		};
+		if (jobCount() > 0) { setTimeout(pollJobs, 10000); }
+	}
+
 	if (!form) { return; }
 
 	var state = null;

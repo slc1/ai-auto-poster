@@ -11,7 +11,6 @@ class GAP_Scheduler {
 	const HOOK_NOW       = 'gap_run_task_now';
 	const HOOK_TRANSLATE = 'gap_translate_post';
 	const HOOK_IMAGE     = 'gap_image_post';
-	const LOCK_TTL       = 1800;
 
 	public static function init() {
 		add_filter( 'cron_schedules', array( __CLASS__, 'schedules' ) );
@@ -36,11 +35,9 @@ class GAP_Scheduler {
 	public static function run_image( $post_id ) {
 		$post_id = (int) $post_id;
 		// A parallel run would generate (and pay for) a second image.
-		$lock = 'gap_img_lock_' . $post_id;
-		if ( get_transient( $lock ) ) {
+		if ( ! GAP_Jobs::start( 'image', $post_id ) ) {
 			return;
 		}
-		set_transient( $lock, time(), self::LOCK_TTL );
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 0 ); // phpcs:ignore
 		}
@@ -67,7 +64,7 @@ class GAP_Scheduler {
 		} catch ( Throwable $e ) {
 			GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
 		} finally {
-			delete_transient( $lock );
+			GAP_Jobs::finish( 'image', $post_id );
 		}
 	}
 
@@ -86,11 +83,9 @@ class GAP_Scheduler {
 	public static function run_translation( $post_id ) {
 		$post_id = (int) $post_id;
 		// A second run in parallel would create duplicate translations.
-		$lock = 'gap_tr_lock_' . $post_id;
-		if ( get_transient( $lock ) ) {
+		if ( ! GAP_Jobs::start( 'translate', $post_id ) ) {
 			return;
 		}
-		set_transient( $lock, time(), self::LOCK_TTL );
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 0 ); // phpcs:ignore
 		}
@@ -116,7 +111,7 @@ class GAP_Scheduler {
 		} catch ( Throwable $e ) {
 			GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Translation of "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
 		} finally {
-			delete_transient( $lock );
+			GAP_Jobs::finish( 'translate', $post_id );
 		}
 	}
 
@@ -231,12 +226,10 @@ class GAP_Scheduler {
 		}
 
 		// A run makes several long API calls; overlapping runs would publish the same keyword twice.
-		$lock = 'gap_lock_' . $task_id;
-		if ( get_transient( $lock ) ) {
+		if ( ! GAP_Jobs::start( 'task', $task_id ) ) {
 			GAP_DB::log( $task_id, 'warning', __( 'Skipped: the previous run is still in progress.', 'ai-auto-poster' ) );
 			return;
 		}
-		set_transient( $lock, time(), self::LOCK_TTL );
 
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 0 ); // phpcs:ignore
@@ -256,7 +249,7 @@ class GAP_Scheduler {
 				)
 			);
 		} finally {
-			delete_transient( $lock );
+			GAP_Jobs::finish( 'task', $task_id );
 			if ( ! $manual && 'once' === $task->recurrence ) {
 				GAP_DB::update_task( $task_id, array( 'active' => 0 ) );
 			}

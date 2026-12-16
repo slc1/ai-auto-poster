@@ -33,6 +33,7 @@ class GAP_Admin {
 		);
 
 		add_action( 'wp_ajax_gap_models', array( __CLASS__, 'ajax_models' ) );
+		add_action( 'wp_ajax_gap_jobs', array( __CLASS__, 'ajax_jobs' ) );
 		add_action( 'wp_ajax_gap_test_text', array( __CLASS__, 'ajax_test_text' ) );
 		add_action( 'wp_ajax_gap_test_translate', array( __CLASS__, 'ajax_test_translate' ) );
 		add_action( 'wp_ajax_gap_test_image', array( __CLASS__, 'ajax_test_image' ) );
@@ -1018,6 +1019,7 @@ class GAP_Admin {
 			<?php endif; ?>
 			<hr class="wp-header-end">
 			<?php self::notice(); ?>
+			<div id="gap-jobs"><?php echo self::jobs_html(); // phpcs:ignore -- escaped inside. ?></div>
 			<table class="widefat striped gap-table">
 				<thead><tr>
 					<th style="width:130px"><?php esc_html_e( 'Time', 'ai-auto-poster' ); ?></th>
@@ -1056,6 +1058,82 @@ class GAP_Admin {
 			</form>
 		</div>
 		<?php
+	}
+
+	/** "In progress" block of the log page: running jobs first, then the ones waiting in WP-Cron. */
+	private static function jobs_html() {
+		$running = GAP_Jobs::running();
+		$queued  = GAP_Jobs::queued();
+		$count   = count( $running ) + count( $queued );
+		$types   = GAP_Jobs::types();
+		$now     = time();
+
+		ob_start();
+		printf( '<div class="gap-jobs" data-count="%d">', (int) $count );
+		echo '<h2>' . esc_html__( 'In progress', 'ai-auto-poster' ) . '</h2>';
+		if ( ! $count ) {
+			echo '<p class="description">' . esc_html__( 'Nothing is running or queued right now.', 'ai-auto-poster' ) . '</p></div>';
+			return ob_get_clean();
+		}
+		echo '<table class="widefat striped gap-table"><thead><tr>';
+		echo '<th style="width:110px">' . esc_html__( 'Type', 'ai-auto-poster' ) . '</th>';
+		echo '<th>' . esc_html__( 'Item', 'ai-auto-poster' ) . '</th>';
+		echo '<th style="width:120px">' . esc_html__( 'State', 'ai-auto-poster' ) . '</th>';
+		echo '<th>' . esc_html__( 'Details', 'ai-auto-poster' ) . '</th>';
+		echo '</tr></thead><tbody>';
+
+		foreach ( $running as $j ) {
+			if ( $j['stale'] ) {
+				/* translators: %s: time since the last update, e.g. "35 mins". */
+				$details = sprintf( __( 'No updates for %s: the run has probably stopped (e.g. a PHP timeout). It will be allowed to start again.', 'ai-auto-poster' ), human_time_diff( $j['updated'], $now ) );
+				$state   = '<span class="gap-status gap-status-warning">' . esc_html__( 'stalled', 'ai-auto-poster' ) . '</span>';
+			} else {
+				$details = sprintf(
+					/* translators: 1: current step, 2: elapsed time, e.g. "2 mins". */
+					__( '%1$s · running for %2$s', 'ai-auto-poster' ),
+					'' !== $j['stage'] ? $j['stage'] : __( 'Starting', 'ai-auto-poster' ),
+					human_time_diff( $j['started'], $now )
+				);
+				$state = '<span class="spinner is-active gap-inline-spinner"></span><span class="gap-status gap-status-info">' . esc_html__( 'running', 'ai-auto-poster' ) . '</span>';
+			}
+			self::job_row( $types[ $j['type'] ] ?? $j['type'], $j['type'], $j['id'], $state, $details );
+		}
+		foreach ( $queued as $j ) {
+			$details = $j['time'] <= $now - 60
+				? __( 'Waiting for WP-Cron, which starts when the site gets a visit.', 'ai-auto-poster' )
+				/* translators: %s: time, e.g. "14:05". */
+				: sprintf( __( 'Starts at %s', 'ai-auto-poster' ), wp_date( 'H:i', max( $j['time'], $now ) ) );
+			self::job_row( $types[ $j['type'] ] ?? $j['type'], $j['type'], $j['id'], '<span class="gap-status">' . esc_html__( 'queued', 'ai-auto-poster' ) . '</span>', $details );
+		}
+		echo '</tbody></table>';
+		echo '<p class="description">' . esc_html__( 'Updates automatically every 10 seconds.', 'ai-auto-poster' ) . '</p></div>';
+		return ob_get_clean();
+	}
+
+	private static function job_row( $type_label, $type, $id, $state_html, $details ) {
+		if ( 'task' === $type ) {
+			$task  = GAP_DB::get_task( $id );
+			$label = $task ? ( $task->name ?: '#' . $id ) : '#' . $id;
+			$link  = admin_url( 'admin.php?page=gap-tasks&action=edit&id=' . (int) $id );
+		} else {
+			$label = get_post( $id ) ? ( get_the_title( $id ) ?: '#' . $id ) : '#' . $id;
+			$link  = get_edit_post_link( $id, 'raw' );
+		}
+		printf(
+			'<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+			esc_html( $type_label ),
+			$link ? sprintf( '<a href="%s">%s</a>', esc_url( $link ), esc_html( $label ) ) : esc_html( $label ),
+			wp_kses_post( $state_html ),
+			esc_html( $details )
+		);
+	}
+
+	public static function ajax_jobs() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'ai-auto-poster' ) ), 403 );
+		}
+		check_ajax_referer( 'gap_ajax', 'nonce' );
+		wp_send_json_success( array( 'html' => self::jobs_html() ) );
 	}
 
 	public static function handle_clear_logs() {

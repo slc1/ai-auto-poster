@@ -161,6 +161,7 @@ class GAP_Image_Client {
 			if ( ! empty( $check['done'] ) ) {
 				break;
 			}
+			do_action( 'gap_progress', self::horde_stage( $check ) );
 		} while ( time() < $deadline );
 
 		if ( empty( $check['done'] ) ) {
@@ -189,6 +190,20 @@ class GAP_Image_Client {
 		return array(
 			'b64' => $is_url ? '' : $img,
 			'url' => $is_url ? $img : '',
+		);
+	}
+
+	/** Human-readable state of a Horde job for the "In progress" block of the log. */
+	public static function horde_stage( array $check ) {
+		if ( ! empty( $check['processing'] ) ) {
+			return __( 'AI Horde: the image is being generated', 'ai-auto-poster' );
+		}
+		$wait = (int) ( $check['wait_time'] ?? 0 );
+		return sprintf(
+			/* translators: 1: position in the queue, 2: estimated wait in seconds. */
+			__( 'AI Horde: position %1$d in the queue, about %2$d s left', 'ai-auto-poster' ),
+			(int) ( $check['queue_position'] ?? 0 ),
+			$wait
 		);
 	}
 

@@ -61,4 +61,10 @@ ok(is_wp_error($res) && count($GLOBALS['calls'])===2, 'faulted job -> error befo
 $res = run([], [ r(202,['id'=>'c']), r(200,['done'=>true]), r(200,['generations'=>[['img'=>'https://r2.example/c.webp','censored'=>true]]]) ]);
 ok(is_wp_error($res), 'censored image -> error');
 
+// Progress reported while waiting.
+$GLOBALS['gap_actions']=[];
+run([], [ r(202,['id'=>'p']), r(200,['done'=>false,'queue_position'=>3,'wait_time'=>40]), r(200,['done'=>false,'processing'=>1]), r(200,['done'=>true]), r(200,['generations'=>[['img'=>'https://r2.example/p.webp']]]) ]);
+$stages = array_map(fn($a)=>$a[1][0], array_filter($GLOBALS['gap_actions'], fn($a)=>'gap_progress'===$a[0]));
+ok(array_values($stages)===['AI Horde: position 3 in the queue, about 40 s left','AI Horde: the image is being generated'], 'queue position, then generating, reported');
+
 gap_test_done();

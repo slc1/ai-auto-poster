@@ -771,15 +771,18 @@ class GAP_Generator {
 		}
 
 		$warnings = array();
+		do_action( 'gap_progress', __( 'Writing the image description', 'ai-auto-poster' ) );
 		$prompt   = self::image_prompt_for_post( $post );
 		if ( '' !== $prompt['warning'] ) {
 			$warnings[] = $prompt['warning'];
 		}
+		do_action( 'gap_progress', __( 'Generating the image', 'ai-auto-poster' ) );
 		$img = self::generate_image( $prompt['prompt'] );
 		if ( is_wp_error( $img ) ) {
 			return $img;
 		}
 
+		do_action( 'gap_progress', __( 'Saving the image', 'ai-auto-poster' ) );
 		$lang          = self::polylang_active() ? (string) pll_get_post_language( $post->ID ) : '';
 		$attachment_id = self::with_slug_locale(
 			$lang,
@@ -873,6 +876,8 @@ class GAP_Generator {
 		$created      = array();
 		$warnings     = array();
 		foreach ( $missing as $lang ) {
+			/* translators: %s: language name. */
+			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
 			$t = self::translate_article( $article, $lang, $trusted );
 			if ( is_wp_error( $t ) ) {
 				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
@@ -938,6 +943,8 @@ class GAP_Generator {
 		$langs   = self::resolve_languages( $task->languages );
 		$primary = $langs[0];
 
+		/* translators: %s: keywords. */
+		do_action( 'gap_progress', sprintf( __( 'Writing the article: %s', 'ai-auto-poster' ), $keywords ) );
 		$article = self::generate_article(
 			array(
 				'prompt'       => $task->prompt,
@@ -955,6 +962,8 @@ class GAP_Generator {
 		$articles = array( $primary => $article );
 		$warnings = array();
 		foreach ( array_slice( $langs, 1 ) as $lang ) {
+			/* translators: %s: language name. */
+			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
 			$t = self::translate_article( $article, $lang );
 			if ( is_wp_error( $t ) ) {
 				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
@@ -965,6 +974,7 @@ class GAP_Generator {
 
 		$image = null;
 		if ( $task->generate_image ) {
+			do_action( 'gap_progress', __( 'Generating the image', 'ai-auto-poster' ) );
 			$img = self::generate_image( '' !== $article['image_prompt'] ? $article['image_prompt'] : $article['title'] );
 			if ( is_wp_error( $img ) ) {
 				$warnings[] = /* translators: %s: error message. */ sprintf( __( 'Image: %s', 'ai-auto-poster' ), $img->get_error_message() );
@@ -973,6 +983,7 @@ class GAP_Generator {
 			}
 		}
 
+		do_action( 'gap_progress', __( 'Saving the posts', 'ai-auto-poster' ) );
 		$result = self::publish_set(
 			$articles,
 			array(
