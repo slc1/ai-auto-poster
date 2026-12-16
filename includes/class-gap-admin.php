@@ -1044,6 +1044,25 @@ class GAP_Admin {
 						</td>
 					</tr>
 
+					<tr class="gap-img gap-img-horde">
+						<th><label for="gap-horde-key"><?php esc_html_e( 'AI Horde API key', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'GAP_HORDE_API_KEY' ) && GAP_HORDE_API_KEY ) : ?>
+								<p><?php echo wp_kses_post( __( 'Set by the <code>GAP_HORDE_API_KEY</code> constant in wp-config.php.', 'ai-auto-poster' ) ); ?></p>
+							<?php else : ?>
+								<input type="password" id="gap-horde-key" name="horde_key" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( $s['horde_key'] ? $saved : __( 'optional', 'ai-auto-poster' ) ); ?>">
+								<p class="description"><?php echo wp_kses_post( __( 'Optional. Without a key the anonymous key is used: it works, but your jobs wait at the end of the queue and large images may be refused under load. A free personal key (no email needed) is available at <a href="https://aihorde.net/register" target="_blank" rel="noopener">aihorde.net/register</a>; it earns queue priority (kudos). Leave empty to keep the saved key.', 'ai-auto-poster' ) ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr class="gap-img gap-img-horde">
+						<th><label for="gap-horde-model"><?php esc_html_e( 'AI Horde model', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-horde-model" name="horde_model" class="regular-text" value="<?php echo esc_attr( $s['horde_model'] ); ?>">
+							<p class="description"><?php echo wp_kses_post( __( 'Default: <code>AlbedoBase XL (SDXL)</code>. Several models can be listed separated by commas; empty means any available model (faster, but quality varies). The list of models currently online is at <a href="https://aihorde.net/api/v2/status/models?type=image" target="_blank" rel="noopener">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy).', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+
 					<tr class="gap-img gap-img-cloudflare">
 						<th><label for="gap-cf-account"><?php esc_html_e( 'Cloudflare Account ID', 'ai-auto-poster' ); ?></label></th>
 						<td>
@@ -1167,9 +1186,10 @@ class GAP_Admin {
 		$new['cf_account']     = sanitize_text_field( $p['cf_account'] ?? '' );
 		$new['cf_model']       = sanitize_text_field( $p['cf_model'] ?? '' ) ?: $def['cf_model'];
 		$new['openai_model']   = sanitize_text_field( $p['openai_model'] ?? '' ) ?: $def['openai_model'];
+		$new['horde_model']    = sanitize_text_field( $p['horde_model'] ?? '' );
 		$new['openai_quality'] = in_array( $p['openai_quality'] ?? '', array( 'low', 'medium', 'high' ), true ) ? $p['openai_quality'] : 'low';
 		// Secret fields are rendered empty: an empty submit keeps the stored value.
-		foreach ( array( 'cf_token', 'openai_key' ) as $secret ) {
+		foreach ( array( 'cf_token', 'openai_key', 'horde_key' ) as $secret ) {
 			$val            = trim( sanitize_text_field( $p[ $secret ] ?? '' ) );
 			$new[ $secret ] = '' !== $val ? $val : ( $old[ $secret ] ?? '' );
 		}

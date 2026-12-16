@@ -3,7 +3,7 @@
 A WordPress plugin that generates and publishes posts with AI on a WP-Cron schedule.
 
 - Text: **Groq** (key `gsk_…`) or **xAI Grok** (key `xai-…`). The provider is detected from the key.
-- Images (optional): **Cloudflare Workers AI** (free daily allowance), **OpenAI** or **xAI**.
+- Images (optional): **AI Horde** (free, no sign-up; volunteer GPUs, so it can take from 30 seconds to several minutes), **Cloudflare Workers AI** (free daily allowance), **OpenAI** or **xAI**.
 - Tasks: master prompt + keywords, length in characters (the article always ends logically), publish or save as draft, image on/off, category, author, schedule.
 - **Polylang**: the article is written in the main language and translated into the others; the posts are linked as translations. A "Translate into missing languages" action in the Posts list works for any post.
 - **Cyr2Lat**: slugs are transliterated with the table of the post's language.
@@ -25,6 +25,7 @@ API keys can be defined in `wp-config.php` instead of the database:
 define( 'GAP_API_KEY', 'gsk_...' );          // Groq or xAI
 define( 'GAP_OPENAI_API_KEY', 'sk-...' );    // OpenAI images
 define( 'GAP_CF_API_TOKEN', '...' );         // Cloudflare images
+define( 'GAP_HORDE_API_KEY', '...' );        // AI Horde images (optional)
 ```
 
 ## Scheduling

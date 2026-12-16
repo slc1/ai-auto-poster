@@ -95,12 +95,15 @@ class GAP_Plugin {
 			'cf_account'     => '',
 			'cf_token'       => '',
 			'cf_model'       => '@cf/black-forest-labs/flux-1-schnell',
+			'horde_key'      => '', // Empty = anonymous key.
+			'horde_model'    => 'AlbedoBase XL (SDXL)',
 		);
 	}
 
 	public static function image_providers() {
 		return array(
 			'none'       => __( 'Do not generate', 'ai-auto-poster' ),
+			'horde'      => __( 'AI Horde — free, no sign-up needed (volunteer GPUs: slower, from 30 s to several minutes)', 'ai-auto-poster' ),
 			'cloudflare' => __( 'Cloudflare Workers AI — free daily allowance (FLUX.1 schnell)', 'ai-auto-poster' ),
 			'openai'     => __( 'OpenAI — paid, about $0.005–0.05 per image', 'ai-auto-poster' ),
 			'xai'        => __( 'xAI Grok — paid, only when the text provider is also xAI', 'ai-auto-poster' ),
@@ -142,6 +145,9 @@ class GAP_Plugin {
 		if ( defined( 'GAP_CF_API_TOKEN' ) && GAP_CF_API_TOKEN ) {
 			$s['cf_token'] = GAP_CF_API_TOKEN;
 		}
+		if ( defined( 'GAP_HORDE_API_KEY' ) && GAP_HORDE_API_KEY ) {
+			$s['horde_key'] = GAP_HORDE_API_KEY;
+		}
 		if ( ! isset( self::image_providers()[ $s['image_provider'] ] ) ) {
 			$s['image_provider'] = 'xai' === $s['provider'] ? 'xai' : 'none';
 		}
@@ -156,6 +162,8 @@ class GAP_Plugin {
 	public static function images_problem() {
 		$s = self::settings();
 		switch ( $s['image_provider'] ) {
+			case 'horde':
+				return ''; // Works without a key.
 			case 'cloudflare':
 				return ( '' === trim( $s['cf_account'] ) || '' === trim( $s['cf_token'] ) ) ? __( 'The Cloudflare Account ID or API token is not set.', 'ai-auto-poster' ) : '';
 			case 'openai':
