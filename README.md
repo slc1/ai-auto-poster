@@ -48,6 +48,16 @@ wp i18n make-php languages
 
 The default master prompt is translated too, so new installs get it in the site language. A prompt that was already saved in the settings stays as it is.
 
+## Tests
+
+Unit tests run with plain PHP, without WordPress or a database: each test file stubs the WordPress functions it uses.
+
+```
+php tests/run.php
+```
+
+`test-slug-locale.php` needs the Cyr2Lat plugin. It looks for it next to this plugin (`wp-content/plugins/cyr2lat`) or at the path in the `CYR2LAT_DIR` environment variable, and is skipped if Cyr2Lat is not found.
+
 ## Important
 
 Deleting the plugin with the **Delete** button in wp-admin runs `uninstall.php`, which **erases tasks, the log and the settings** (generated posts are kept). To update, replace the files instead of deleting the plugin.
