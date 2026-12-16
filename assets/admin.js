@@ -118,6 +118,23 @@
 				.catch(function () { setTimeout(pollJobs, 30000); });
 		};
 		if (jobCount() > 0) { setTimeout(pollJobs, 10000); }
+
+		// "Run now": the request runs the job and returns when it is done; polling shows the progress.
+		jobs.addEventListener('click', function (e) {
+			var btn = e.target.closest('.gap-run-now');
+			if (!btn) { return; }
+			btn.disabled = true;
+			btn.textContent = T.starting;
+			post('gap_run_now', { type: btn.getAttribute('data-type'), id: btn.getAttribute('data-id') })
+				.then(function () { window.location.reload(); })
+				.catch(function (err) {
+					// A proxy timeout cuts the request, but the job keeps running on the server.
+					if (/^HTTP 5/.test(err.message)) { return; }
+					window.alert(err.message);
+					window.location.reload();
+				});
+			setTimeout(pollJobs, 3000);
+		});
 	}
 
 	if (!form) { return; }

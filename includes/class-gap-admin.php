@@ -40,6 +40,7 @@ class GAP_Admin {
 
 		add_action( 'wp_ajax_gap_models', array( __CLASS__, 'ajax_models' ) );
 		add_action( 'wp_ajax_gap_jobs', array( __CLASS__, 'ajax_jobs' ) );
+		add_action( 'wp_ajax_gap_run_now', array( __CLASS__, 'ajax_run_now' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_image_box' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'image_box_assets' ) );
 		add_action( 'wp_ajax_gap_post_image', array( __CLASS__, 'ajax_post_image' ) );
@@ -94,6 +95,7 @@ class GAP_Admin {
 	private static function js_strings() {
 		return array(
 			'emptyResponse'   => __( 'empty response (possibly a server timeout)', 'ai-auto-poster' ),
+			'starting'        => __( 'Starting…', 'ai-auto-poster' ),
 			'unknownError'    => __( 'Unknown error', 'ai-auto-poster' ),
 			'article'         => __( 'Article', 'ai-auto-poster' ),
 			'connectionOk'    => __( 'Connection works. Available models: %s', 'ai-auto-poster' ),
@@ -1328,14 +1330,35 @@ class GAP_Admin {
 			}
 			self::job_row( $types[ $j['type'] ] ?? $j['type'], $j['type'], $j['id'], $state, $details );
 		}
+		$overdue = false;
 		foreach ( $queued as $j ) {
-			$details = $j['time'] <= $now - 60
-				? __( 'Waiting for WP-Cron, which starts when the site gets a visit.', 'ai-auto-poster' )
+			$late    = $j['time'] <= $now - 60;
+			$overdue = $overdue || $late;
+			$details = $late
+				/* translators: %s: time, e.g. "12 mins". */
+				? sprintf( __( 'Waiting for WP-Cron for %s.', 'ai-auto-poster' ), human_time_diff( $j['time'], $now ) )
 				/* translators: %s: time, e.g. "14:05". */
 				: sprintf( __( 'Starts at %s', 'ai-auto-poster' ), wp_date( 'H:i', max( $j['time'], $now ) ) );
-			self::job_row( $types[ $j['type'] ] ?? $j['type'], $j['type'], $j['id'], '<span class="gap-status">' . esc_html__( 'queued', 'ai-auto-poster' ) . '</span>', $details );
+			$state = '<span class="gap-status">' . esc_html__( 'queued', 'ai-auto-poster' ) . '</span>';
+			if ( $late ) {
+				$state .= sprintf(
+					'<br><button type="button" class="button button-small gap-run-now" data-type="%s" data-id="%d">%s</button>',
+					esc_attr( $j['type'] ),
+					(int) $j['id'],
+					esc_html__( 'Run now', 'ai-auto-poster' )
+				);
+			}
+			self::job_row( $types[ $j['type'] ] ?? $j['type'], $j['type'], $j['id'], $state, $details );
 		}
 		echo '</tbody></table>';
+		if ( $overdue ) {
+			$problems = GAP_Jobs::cron_problems();
+			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__( 'WP-Cron does not start the queued jobs.', 'ai-auto-poster' ) . '</strong></p>';
+			foreach ( $problems ? $problems : array( __( 'No cause was found automatically: the hosting may limit background requests. Set up a server cron job for wp-cron.php or ask the hosting.', 'ai-auto-poster' ) ) as $p ) {
+				echo '<p>' . esc_html( $p ) . '</p>';
+			}
+			echo '<p>' . esc_html__( '"Run now" starts a job in this browser request instead of WP-Cron; keep this page open until it finishes.', 'ai-auto-poster' ) . '</p></div>';
+		}
 		echo '<p class="description">' . esc_html__( 'Updates automatically every 10 seconds.', 'ai-auto-poster' ) . '</p></div>';
 		return ob_get_clean();
 	}
@@ -1356,6 +1379,24 @@ class GAP_Admin {
 			wp_kses_post( $state_html ),
 			esc_html( $details )
 		);
+	}
+
+	/** Runs a queued job in this request; the log page keeps polling for its progress meanwhile. */
+	public static function ajax_run_now() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'ai-auto-poster' ) ), 403 );
+		}
+		check_ajax_referer( 'gap_ajax', 'nonce' );
+		$type = sanitize_key( $_POST['type'] ?? '' ); // phpcs:ignore
+		$id   = (int) ( $_POST['id'] ?? 0 ); // phpcs:ignore
+		ignore_user_abort( true );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore -- may be disabled by the host.
+		}
+		if ( ! GAP_Jobs::run_now( $type, $id ) ) {
+			wp_send_json_error( array( 'message' => __( 'The job is no longer queued: it has already started or finished.', 'ai-auto-poster' ) ) );
+		}
+		wp_send_json_success( array( 'html' => self::jobs_html() ) );
 	}
 
 	public static function ajax_jobs() {

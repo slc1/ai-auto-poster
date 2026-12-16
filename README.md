@@ -38,6 +38,8 @@ WP-Cron runs when the site gets visits. For an exact schedule, add a system cron
 */5 * * * * curl -s https://example.com/wp-cron.php > /dev/null
 ```
 
+If a queued job stays waiting for more than a minute, the log page checks why WP-Cron does not start it — `DISABLE_WP_CRON` without a server cron, a site that cannot reach its own `wp-cron.php` (Basic Auth, firewall, SSL), or another plugin's event stuck at the head of the queue — and offers **Run now**, which runs the job in the browser request instead of WP-Cron.
+
 ## Translations
 
 Files are in `languages/`: the template `ai-auto-poster.pot`, plus `ai-auto-poster-uk.po` with its compiled `.mo` and `.l10n.php` files. To add a language, create `ai-auto-poster-{locale}.po` from the template (e.g. with Poedit), then compile it. After changing strings in the code, regenerate the files with [WP-CLI](https://wp-cli.org/):
