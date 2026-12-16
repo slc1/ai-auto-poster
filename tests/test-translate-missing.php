@@ -22,6 +22,13 @@ function pll_insert_post($arr,$lang){ $id=max(array_keys($GLOBALS['posts']))+1; 
 function wp_update_post($a,$e){ $GLOBALS['updates'][]=$a; return $a['ID']; }
 function wp_get_post_terms($id,$t,$a){ return ['аудит','безпека']; }
 function wp_get_post_categories($id){ return [7]; }
+function is_object_in_taxonomy($type,$tax){ return 'post'===$type || ('genre'===$tax && 'book'===$type); }
+function get_object_taxonomies($type){ return 'book'===$type ? ['genre','shelf'] : ['category','post_tag','post_format']; }
+function wp_get_object_terms($id,$tax,$a){ return $GLOBALS['terms'][$id][$tax] ?? []; }
+function wp_set_object_terms($id,$ids,$tax){ $GLOBALS['set_terms'][$id][$tax]=$ids; }
+function pll_is_translated_taxonomy($tax){ return 'genre'===$tax; }
+function pll_get_post($id,$lang){ return $GLOBALS['tr_parent'][$id][$lang] ?? 0; }
+function get_post_format($id){ return false; } function set_post_format($id,$f){}
 function get_post_thumbnail_id($id){ return 99; }
 function set_post_thumbnail($id,$t){ $GLOBALS['thumb'][$id]=$t; }
 function wp_kses_post($s){ return preg_replace('#<iframe.*?</iframe>#s','',$s); }
@@ -35,7 +42,7 @@ function sanitize_textarea_field($s){ return trim(strip_tags((string)$s)); }
 function sanitize_title($s){ return 'slug'; }
 function add_filter(){} function remove_filter(){} function get_users(){ return [1]; } function get_locale(){ return 'uk'; }
 function get_terms($a){ return []; } function pll_insert_term($n,$t,$l){ static $i=500; return ['term_id'=>++$i]; } function wp_set_post_terms(){}
-class GAP_Plugin { static function settings(){ return ['text_model'=>'m']; } static function client(){ return new FakeClient(); } }
+class GAP_Plugin { static function supports_type($t){ return in_array($t, $GLOBALS['types'] ?? ['post'], true); } static function settings(){ return ['text_model'=>'m']; } static function client(){ return new FakeClient(); } }
 class FakeClient { function chat($msgs,$model,$extra){ $GLOBALS['sent']=$msgs[1]['content'];
   if (!empty($GLOBALS['reply'])) return ['content'=>$GLOBALS['reply'],'finish_reason'=>'stop','usage'=>[]];
   return ['content'=>"===TITLE===\nАудит безопасности\n===CONTENT===\n<h2>Введение</h2><p>Текст \"в кавычках\".</p>\n===EXCERPT===\nКратко\n===META_DESCRIPTION===\nОписание\n===FOCUS_KEYWORD===\nаудит безопасности\n===TAGS===\nаудит, безопасность\n===END===",'finish_reason'=>'stop','usage'=>[]]; } }
@@ -71,4 +78,19 @@ $GLOBALS['posts'][30]=(object)['ID'=>30,'post_type'=>'post','post_title'=>'Т','
 $GLOBALS['lang'][30]='uk'; $GLOBALS['tr']=['uk'=>30,'en'=>11]; $GLOBALS['kses_off_calls']=0;
 $r = GAP_Generator::translate_missing(30);
 ok(strpos($GLOBALS['posts'][$r['posts']['ru']]->post_content,'<iframe')===false && $GLOBALS['kses_off_calls']===0, 'non-admin author: iframe stripped, kses kept on');
+// Custom post type: type, parent, order, template and terms carry over; translated taxonomies are mapped.
+$GLOBALS['types']=['post','book'];
+$GLOBALS['posts'][30]=(object)['ID'=>30,'post_type'=>'book','post_title'=>'Книга','post_content'=>'<p>Текст</p>','post_excerpt'=>'','post_status'=>'draft','post_author'=>3,'post_parent'=>29,'menu_order'=>4];
+$GLOBALS['lang'][30]='uk'; $GLOBALS['tr']=['uk'=>30]; $GLOBALS['tr_parent'][29]['ru']=129;
+$GLOBALS['meta'][30]['_wp_page_template']='tpl-book.php';
+$GLOBALS['terms'][30]=['genre'=>[5],'shelf'=>[8]];
+$r = GAP_Generator::translate_missing(30);
+$b = $GLOBALS['posts'][$r['posts']['ru']];
+ok('book'===$b->post_type && 129===$b->post_parent && 4===$b->menu_order, 'book: type, translated parent and order kept');
+ok('tpl-book.php'===$GLOBALS['meta'][$b->ID]['_wp_page_template'], 'book: page template kept');
+ok([105]===$GLOBALS['set_terms'][$b->ID]['genre'] && [8]===$GLOBALS['set_terms'][$b->ID]['shelf'], 'book: translated taxonomy mapped, other copied');
+ok(!isset($b->post_category), 'book: no category for a type without categories');
+$GLOBALS['types']=['post'];
+ok(is_wp_error(GAP_Generator::translate_missing(30)), 'disabled post type refused');
+
 gap_test_done();

@@ -503,8 +503,9 @@ class GAP_Generator {
 			$category = (int) pll_get_term( $category, $lang );
 		}
 
+		$source  = $o['source'] ?? null; // Original of a translation: type, parent, order and other terms carry over.
 		$postarr = array(
-			'post_type'    => 'post',
+			'post_type'    => $source ? $source->post_type : 'post',
 			'post_title'   => $article['title'],
 			'post_content' => $article['content'],
 			'post_excerpt' => $article['excerpt'],
@@ -515,6 +516,16 @@ class GAP_Generator {
 		);
 		if ( $category ) {
 			$postarr['post_category'] = array( $category );
+		}
+		if ( $source ) {
+			$postarr['menu_order'] = (int) ( $source->menu_order ?? 0 );
+			if ( ! empty( $source->post_parent ) ) {
+				// The parent in the new language, if it has been translated already.
+				$parent = $lang && function_exists( 'pll_get_post' ) ? (int) pll_get_post( $source->post_parent, $lang ) : 0;
+				if ( $parent ) {
+					$postarr['post_parent'] = $parent;
+				}
+			}
 		}
 
 		if ( $lang && function_exists( 'pll_insert_post' ) ) {
@@ -532,7 +543,16 @@ class GAP_Generator {
 			return new WP_Error( 'gap_insert', __( 'Could not create the post.', 'ai-auto-poster' ) );
 		}
 
-		self::assign_tags( $post_id, $article['tags'], $lang );
+		if ( $article['tags'] ) {
+			self::assign_tags( $post_id, $article['tags'], $lang );
+		}
+		if ( $source ) {
+			self::copy_terms( $source, (int) $post_id, $lang );
+			$template = get_post_meta( $source->ID, '_wp_page_template', true );
+			if ( $template ) {
+				update_post_meta( $post_id, '_wp_page_template', $template );
+			}
+		}
 
 		update_post_meta( $post_id, '_gap_task_id', (int) ( $o['task_id'] ?? 0 ) );
 		update_post_meta( $post_id, '_gap_keywords', (string) ( $o['keywords'] ?? '' ) );
@@ -555,6 +575,38 @@ class GAP_Generator {
 	}
 
 	/** Tags must belong to the post's language, otherwise Polylang shows them in the wrong language. */
+	/**
+	 * Terms of the source's other taxonomies (categories and tags are handled separately): translated
+	 * taxonomies get the term's translation, when one exists; untranslated taxonomies the same term.
+	 */
+	private static function copy_terms( $source, $post_id, $lang ) {
+		$skip = array( 'category', 'post_tag', 'post_format', 'language', 'post_translations' );
+		foreach ( get_object_taxonomies( $source->post_type ) as $tax ) {
+			if ( in_array( $tax, $skip, true ) ) {
+				continue;
+			}
+			$terms = wp_get_object_terms( $source->ID, $tax, array( 'fields' => 'ids' ) );
+			if ( is_wp_error( $terms ) || ! $terms ) {
+				continue;
+			}
+			$translated = $lang && function_exists( 'pll_is_translated_taxonomy' ) && pll_is_translated_taxonomy( $tax );
+			$ids        = array();
+			foreach ( $terms as $term_id ) {
+				$id = $translated ? (int) pll_get_term( $term_id, $lang ) : (int) $term_id;
+				if ( $id ) {
+					$ids[] = $id;
+				}
+			}
+			if ( $ids ) {
+				wp_set_object_terms( $post_id, $ids, $tax );
+			}
+		}
+		$format = get_post_format( $source->ID );
+		if ( $format ) {
+			set_post_format( $post_id, $format );
+		}
+	}
+
 	private static function assign_tags( $post_id, array $tags, $lang ) {
 		$ids = array();
 		foreach ( $tags as $name ) {
@@ -718,7 +770,9 @@ class GAP_Generator {
 		}
 
 		$title = wp_strip_all_tags( (string) $post->post_title );
-		$text  = mb_substr( trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( $post->post_excerpt ?: $post->post_content ) ) ) ), 0, 1500 );
+		$raw   = (string) ( $post->post_excerpt ?: $post->post_content );
+		$raw   = function_exists( 'strip_shortcodes' ) ? strip_shortcodes( $raw ) : $raw;
+		$text  = mb_substr( trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $raw ) ) ), 0, 1500 );
 		$res   = GAP_Plugin::client()->chat(
 			array(
 				array(
@@ -759,7 +813,7 @@ class GAP_Generator {
 	 */
 	public static function add_image_to_post( $post_id, $replace = false ) {
 		$post = get_post( $post_id );
-		if ( ! $post || 'post' !== $post->post_type ) {
+		if ( ! $post || ! GAP_Plugin::supports_type( $post->post_type ) ) {
 			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
 		}
 		$old = (int) get_post_thumbnail_id( $post->ID );
@@ -843,7 +897,7 @@ class GAP_Generator {
 	 */
 	public static function translate_missing( $post_id ) {
 		$post = get_post( $post_id );
-		if ( ! $post || 'post' !== $post->post_type ) {
+		if ( ! $post || ! GAP_Plugin::supports_type( $post->post_type ) ) {
 			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
 		}
 		$source_lang = self::polylang_active() ? (string) pll_get_post_language( $post->ID ) : '';
@@ -858,7 +912,7 @@ class GAP_Generator {
 			);
 		}
 
-		$tags    = wp_get_post_terms( $post->ID, 'post_tag', array( 'fields' => 'names' ) );
+		$tags    = is_object_in_taxonomy( $post->post_type, 'post_tag' ) ? wp_get_post_terms( $post->ID, 'post_tag', array( 'fields' => 'names' ) ) : array();
 		$article = array(
 			'title'            => $post->post_title,
 			'content'          => $post->post_content,
@@ -868,8 +922,9 @@ class GAP_Generator {
 			'tags'             => is_wp_error( $tags ) ? array() : $tags,
 			'image_prompt'     => '',
 		);
-		$cats    = wp_get_post_categories( $post->ID );
+		$cats    = is_object_in_taxonomy( $post->post_type, 'category' ) ? wp_get_post_categories( $post->ID ) : array();
 		$opts    = array(
+			'source'   => $post,
 			'author'   => (int) $post->post_author,
 			'category' => $cats ? (int) $cats[0] : 0,
 			'task_id'  => (int) get_post_meta( $post->ID, '_gap_task_id', true ),

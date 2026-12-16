@@ -4,454 +4,454 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Auto Poster 1.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/slc1/ai-auto-poster/issues\n"
-"POT-Creation-Date: 2026-12-16 10:56+0000\n"
+"POT-Creation-Date: 2026-12-16 11:42+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: ai-auto-poster\n"
 
-#: includes/class-gap-admin.php:51 includes/class-gap-admin.php:51
+#: includes/class-gap-admin.php:55 includes/class-gap-admin.php:55
 msgid "Tasks"
 msgstr ""
 
-#: includes/class-gap-admin.php:52 includes/class-gap-admin.php:52 includes/class-gap-admin.php:969
+#: includes/class-gap-admin.php:56 includes/class-gap-admin.php:56 includes/class-gap-admin.php:983
 msgid "Test generation"
 msgstr ""
 
-#: includes/class-gap-admin.php:53 includes/class-gap-admin.php:53 includes/class-gap-admin.php:326 includes/class-gap-admin.php:646 includes/class-gap-admin.php:947 includes/class-gap-admin.php:1230
+#: includes/class-gap-admin.php:57 includes/class-gap-admin.php:57 includes/class-gap-admin.php:330 includes/class-gap-admin.php:650 includes/class-gap-admin.php:961 includes/class-gap-admin.php:1244
 msgid "Log"
 msgstr ""
 
-#: includes/class-gap-admin.php:54 includes/class-gap-admin.php:54 includes/class-gap-admin.php:160
+#: includes/class-gap-admin.php:58 includes/class-gap-admin.php:58 includes/class-gap-admin.php:164
 msgid "Settings"
 msgstr ""
 
-#: includes/class-gap-admin.php:92
+#: includes/class-gap-admin.php:96
 msgid "empty response (possibly a server timeout)"
 msgstr ""
 
-#: includes/class-gap-admin.php:93
+#: includes/class-gap-admin.php:97
 msgid "Unknown error"
 msgstr ""
 
-#: includes/class-gap-admin.php:94
+#: includes/class-gap-admin.php:98
 msgid "Article"
 msgstr ""
 
-#: includes/class-gap-admin.php:95
+#: includes/class-gap-admin.php:99
 #, php-format
 msgid "Connection works. Available models: %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:96
+#: includes/class-gap-admin.php:100
 #, php-format
 msgid "%d characters"
 msgstr ""
 
-#: includes/class-gap-admin.php:97
+#: includes/class-gap-admin.php:101
 #, php-format
 msgid "(target %1$d, %2$d%%)"
 msgstr ""
 
-#: includes/class-gap-admin.php:98
+#: includes/class-gap-admin.php:102
 msgid "Title"
 msgstr ""
 
-#: includes/class-gap-admin.php:99
+#: includes/class-gap-admin.php:103
 msgid "Length"
 msgstr ""
 
-#: includes/class-gap-admin.php:100
+#: includes/class-gap-admin.php:104
 msgid "Excerpt"
 msgstr ""
 
-#: includes/class-gap-admin.php:101
+#: includes/class-gap-admin.php:105
 msgid "Meta description"
 msgstr ""
 
-#: includes/class-gap-admin.php:102
+#: includes/class-gap-admin.php:106
 msgid "Focus keyphrase"
 msgstr ""
 
-#: includes/class-gap-admin.php:103
+#: includes/class-gap-admin.php:107
 msgid "Tags"
 msgstr ""
 
-#: includes/class-gap-admin.php:104
+#: includes/class-gap-admin.php:108
 msgid "Tokens"
 msgstr ""
 
-#: includes/class-gap-admin.php:105
+#: includes/class-gap-admin.php:109
 msgid "Generating the article…"
 msgstr ""
 
-#: includes/class-gap-admin.php:106
+#: includes/class-gap-admin.php:110
 #, php-format
 msgid "Article (%1$s) — %2$s s"
 msgstr ""
 
-#: includes/class-gap-admin.php:107
+#: includes/class-gap-admin.php:111
 #, php-format
 msgid "Translation: %s…"
 msgstr ""
 
-#: includes/class-gap-admin.php:108
+#: includes/class-gap-admin.php:112
 #, php-format
 msgid "Translation: %1$s — %2$s s"
 msgstr ""
 
-#: includes/class-gap-admin.php:109
+#: includes/class-gap-admin.php:113
 #, php-format
 msgid "Translation %1$s: %2$s"
 msgstr ""
 
-#: includes/class-gap-admin.php:110
+#: includes/class-gap-admin.php:114
 msgid "Generating the image…"
 msgstr ""
 
-#: includes/class-gap-admin.php:111
+#: includes/class-gap-admin.php:115
 #, php-format
 msgid "Image — %s s"
 msgstr ""
 
 #. translators: %s: error message.
-#: includes/class-gap-admin.php:112 includes/class-gap-generator.php:650 includes/class-gap-generator.php:989
+#: includes/class-gap-admin.php:116 includes/class-gap-generator.php:702 includes/class-gap-generator.php:1044
 #, php-format
 msgid "Image: %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:113
+#: includes/class-gap-admin.php:117
 #, php-format
 msgid "Prompt: %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:114 includes/class-gap-admin.php:835
+#: includes/class-gap-admin.php:118 includes/class-gap-admin.php:849
 #, php-format
 msgid "Error: %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:115
+#: includes/class-gap-admin.php:119
 msgid "Saved as drafts:"
 msgstr ""
 
-#: includes/class-gap-admin.php:125 includes/class-gap-admin.php:898 includes/class-gap-admin.php:1043 includes/class-gap-admin.php:1347
+#: includes/class-gap-admin.php:129 includes/class-gap-admin.php:912 includes/class-gap-admin.php:1057 includes/class-gap-admin.php:1361
 msgid "You are not allowed to do this."
 msgstr ""
 
-#: includes/class-gap-admin.php:152
+#: includes/class-gap-admin.php:156
 msgid "WP-Cron is disabled in wp-config.php (DISABLE_WP_CRON): make sure a system cron job calls <code>wp-cron.php</code>, otherwise tasks will not run."
 msgstr ""
 
-#: includes/class-gap-admin.php:158
+#: includes/class-gap-admin.php:162
 msgid "No API key is set."
 msgstr ""
 
-#: includes/class-gap-admin.php:171
+#: includes/class-gap-admin.php:175
 msgid "Posts will be created without an image. The image service is chosen in the"
 msgstr ""
 
-#: includes/class-gap-admin.php:173
+#: includes/class-gap-admin.php:177
 msgid "settings"
 msgstr ""
 
-#: includes/class-gap-admin.php:186
+#: includes/class-gap-admin.php:190
 msgid "all"
 msgstr ""
 
-#: includes/class-gap-admin.php:192
+#: includes/class-gap-admin.php:196
 msgid "Polylang is not active: posts are created in one language (set by the prompt)."
 msgstr ""
 
-#: includes/class-gap-admin.php:203
+#: includes/class-gap-admin.php:207
 msgid "(main)"
 msgstr ""
 
-#: includes/class-gap-admin.php:206
+#: includes/class-gap-admin.php:210
 msgid "The article is written in the main language (the Polylang default language if selected, otherwise the first selected one) and translated into the rest. The posts are linked as translations."
 msgstr ""
 
-#: includes/class-gap-admin.php:214
+#: includes/class-gap-admin.php:218
 msgid "— No category —"
 msgstr ""
 
-#: includes/class-gap-admin.php:240
+#: includes/class-gap-admin.php:244
 msgid "in turn"
 msgstr ""
 
-#: includes/class-gap-admin.php:241
+#: includes/class-gap-admin.php:245
 msgid "random"
 msgstr ""
 
-#: includes/class-gap-admin.php:242
+#: includes/class-gap-admin.php:246
 msgid "all together"
 msgstr ""
 
-#: includes/class-gap-admin.php:246
+#: includes/class-gap-admin.php:250
 msgid "Generation tasks"
 msgstr ""
 
-#: includes/class-gap-admin.php:247
+#: includes/class-gap-admin.php:251
 msgid "Add task"
 msgstr ""
 
-#: includes/class-gap-admin.php:254 includes/class-gap-admin.php:379
+#: includes/class-gap-admin.php:258 includes/class-gap-admin.php:383
 msgid "Name"
 msgstr ""
 
-#: includes/class-gap-admin.php:255 includes/class-gap-admin.php:383 includes/class-gap-admin.php:991 includes/class-gap-admin.php:1242
+#: includes/class-gap-admin.php:259 includes/class-gap-admin.php:387 includes/class-gap-admin.php:1005 includes/class-gap-admin.php:1256
 msgid "Keywords"
 msgstr ""
 
-#: includes/class-gap-admin.php:256 includes/class-gap-admin.php:414 includes/class-gap-admin.php:999
+#: includes/class-gap-admin.php:260 includes/class-gap-admin.php:418 includes/class-gap-admin.php:1013
 msgid "Languages"
 msgstr ""
 
-#: includes/class-gap-admin.php:257 includes/class-gap-admin.php:457
+#: includes/class-gap-admin.php:261 includes/class-gap-admin.php:461
 msgid "Schedule"
 msgstr ""
 
-#: includes/class-gap-admin.php:258
+#: includes/class-gap-admin.php:262
 msgid "Next run"
 msgstr ""
 
-#: includes/class-gap-admin.php:259
+#: includes/class-gap-admin.php:263
 msgid "Last run"
 msgstr ""
 
-#: includes/class-gap-admin.php:260 includes/class-gap-admin.php:1244
+#: includes/class-gap-admin.php:264 includes/class-gap-admin.php:1258
 msgid "Post"
 msgstr ""
 
-#: includes/class-gap-admin.php:261
+#: includes/class-gap-admin.php:265
 msgid "Actions"
 msgstr ""
 
-#: includes/class-gap-admin.php:265
+#: includes/class-gap-admin.php:269
 msgid "No tasks yet."
 msgstr ""
 
-#: includes/class-gap-admin.php:279
+#: includes/class-gap-admin.php:283
 msgid "disabled"
 msgstr ""
 
 #. translators: 1: number of keyword lines, 2: keyword mode, e.g. "in turn".
-#: includes/class-gap-admin.php:285
+#: includes/class-gap-admin.php:289
 #, php-format
 msgid "%1$d lines · %2$s"
 msgstr ""
 
 #. translators: %s: keywords of the next run.
-#: includes/class-gap-admin.php:291
+#: includes/class-gap-admin.php:295
 #, php-format
 msgid "next: %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:307
+#: includes/class-gap-admin.php:311
 msgid "Publish"
 msgstr ""
 
-#: includes/class-gap-admin.php:307
+#: includes/class-gap-admin.php:311
 msgid "Draft"
 msgstr ""
 
 #. translators: 1: "with image" / "without image", 2: target length in characters.
-#: includes/class-gap-admin.php:313
+#: includes/class-gap-admin.php:317
 #, php-format
 msgid "%1$s · %2$d chars"
 msgstr ""
 
 #. translators: 1: "with image" / "without image", 2: target length in characters.
-#: includes/class-gap-admin.php:314
+#: includes/class-gap-admin.php:318
 msgid "with image"
 msgstr ""
 
 #. translators: 1: "with image" / "without image", 2: target length in characters.
-#: includes/class-gap-admin.php:314
+#: includes/class-gap-admin.php:318
 msgid "without image"
 msgstr ""
 
-#: includes/class-gap-admin.php:322
+#: includes/class-gap-admin.php:326
 msgid "Edit"
 msgstr ""
 
-#: includes/class-gap-admin.php:323
+#: includes/class-gap-admin.php:327
 msgid "Test"
 msgstr ""
 
-#: includes/class-gap-admin.php:324
+#: includes/class-gap-admin.php:328
 msgid "Run now"
 msgstr ""
 
-#: includes/class-gap-admin.php:325
+#: includes/class-gap-admin.php:329
 msgid "Disable"
 msgstr ""
 
-#: includes/class-gap-admin.php:325
+#: includes/class-gap-admin.php:329
 msgid "Enable"
 msgstr ""
 
-#: includes/class-gap-admin.php:327
+#: includes/class-gap-admin.php:331
 msgid "Delete the task?"
 msgstr ""
 
-#: includes/class-gap-admin.php:327
+#: includes/class-gap-admin.php:331
 msgid "Delete"
 msgstr ""
 
-#: includes/class-gap-admin.php:334
+#: includes/class-gap-admin.php:338
 msgid "Tasks run via WP-Cron, which is triggered by site visits. For an exact schedule, set up a system cron job for"
 msgstr ""
 
-#: includes/class-gap-admin.php:344 includes/class-gap-admin.php:532
+#: includes/class-gap-admin.php:348 includes/class-gap-admin.php:536
 msgid "Task not found."
 msgstr ""
 
-#: includes/class-gap-admin.php:365
+#: includes/class-gap-admin.php:369
 msgid "In turn (line by line)"
 msgstr ""
 
-#: includes/class-gap-admin.php:366
+#: includes/class-gap-admin.php:370
 msgid "Random line"
 msgstr ""
 
-#: includes/class-gap-admin.php:367
+#: includes/class-gap-admin.php:371
 msgid "All lines together"
 msgstr ""
 
-#: includes/class-gap-admin.php:371
+#: includes/class-gap-admin.php:375
 msgid "Edit task"
 msgstr ""
 
-#: includes/class-gap-admin.php:371
+#: includes/class-gap-admin.php:375
 msgid "New task"
 msgstr ""
 
-#: includes/class-gap-admin.php:386
+#: includes/class-gap-admin.php:390
 msgid "One line is one topic (several words separated by commas are fine). Each run takes a line according to the chosen mode."
 msgstr ""
 
-#: includes/class-gap-admin.php:390
+#: includes/class-gap-admin.php:394
 msgid "Keyword mode"
 msgstr ""
 
-#: includes/class-gap-admin.php:400
+#: includes/class-gap-admin.php:404
 msgid "Task prompt"
 msgstr ""
 
-#: includes/class-gap-admin.php:403
+#: includes/class-gap-admin.php:407
 msgid "Leave empty to use the master prompt from the settings. Placeholders: <code>{keywords}</code>, <code>{chars}</code>, <code>{site_name}</code>, <code>{language}</code>."
 msgstr ""
 
-#: includes/class-gap-admin.php:407 includes/class-gap-admin.php:995
+#: includes/class-gap-admin.php:411 includes/class-gap-admin.php:1009
 msgid "Number of characters"
 msgstr ""
 
-#: includes/class-gap-admin.php:410
+#: includes/class-gap-admin.php:414
 msgid "Approximate text length including spaces. The article always ends logically: if the model overshoots a lot, extra sections are removed while the conclusion is kept."
 msgstr ""
 
-#: includes/class-gap-admin.php:418
+#: includes/class-gap-admin.php:422
 msgid "Post status"
 msgstr ""
 
-#: includes/class-gap-admin.php:420
+#: includes/class-gap-admin.php:424
 msgid "Publish automatically"
 msgstr ""
 
-#: includes/class-gap-admin.php:421
+#: includes/class-gap-admin.php:425
 msgid "Save as draft"
 msgstr ""
 
-#: includes/class-gap-admin.php:425 includes/class-gap-admin.php:684 includes/class-gap-admin.php:689 includes/class-gap-admin.php:1003 includes/class-gap-jobs.php:28
+#: includes/class-gap-admin.php:429 includes/class-gap-admin.php:694 includes/class-gap-admin.php:699 includes/class-gap-admin.php:1017 includes/class-gap-jobs.php:28
 msgid "Image"
 msgstr ""
 
-#: includes/class-gap-admin.php:426
+#: includes/class-gap-admin.php:430
 msgid "Generate an image and set it as the featured image"
 msgstr ""
 
-#: includes/class-gap-admin.php:429
+#: includes/class-gap-admin.php:433
 msgid "Category"
 msgstr ""
 
-#: includes/class-gap-admin.php:439
+#: includes/class-gap-admin.php:443
 msgid "Other languages use the Polylang translation of the category."
 msgstr ""
 
-#: includes/class-gap-admin.php:443
+#: includes/class-gap-admin.php:447
 msgid "Author"
 msgstr ""
 
-#: includes/class-gap-admin.php:467
+#: includes/class-gap-admin.php:471
 msgid "First run"
 msgstr ""
 
 #. translators: %s: site time zone.
-#: includes/class-gap-admin.php:473
+#: includes/class-gap-admin.php:477
 #, php-format
 msgid "Site time (%s). For recurring tasks it sets the time of day of the runs."
 msgstr ""
 
-#: includes/class-gap-admin.php:479
+#: includes/class-gap-admin.php:483
 msgid "Active"
 msgstr ""
 
-#: includes/class-gap-admin.php:480
+#: includes/class-gap-admin.php:484
 msgid "Run on schedule"
 msgstr ""
 
-#: includes/class-gap-admin.php:483 includes/class-gap-admin.php:1020
+#: includes/class-gap-admin.php:487 includes/class-gap-admin.php:1034
 msgid "Save"
 msgstr ""
 
-#: includes/class-gap-admin.php:483
+#: includes/class-gap-admin.php:487
 msgid "Create task"
 msgstr ""
 
-#: includes/class-gap-admin.php:521
+#: includes/class-gap-admin.php:525
 msgid "Could not save the task."
 msgstr ""
 
-#: includes/class-gap-admin.php:524
+#: includes/class-gap-admin.php:528
 msgid "Task saved."
 msgstr ""
 
-#: includes/class-gap-admin.php:539
+#: includes/class-gap-admin.php:543
 msgid "Task deleted."
 msgstr ""
 
-#: includes/class-gap-admin.php:544
+#: includes/class-gap-admin.php:548
 msgid "Task disabled."
 msgstr ""
 
-#: includes/class-gap-admin.php:544
+#: includes/class-gap-admin.php:548
 msgid "Task enabled."
 msgstr ""
 
-#: includes/class-gap-admin.php:548
+#: includes/class-gap-admin.php:552
 msgid "The task is queued to run. The result will appear in the log in 1–5 minutes."
 msgstr ""
 
-#: includes/class-gap-admin.php:563
+#: includes/class-gap-admin.php:567
 msgid "Translation queued…"
 msgstr ""
 
 #. translators: %s: comma-separated language codes, e.g. "ru, en".
-#: includes/class-gap-admin.php:570
+#: includes/class-gap-admin.php:574
 #, php-format
 msgid "Translate into missing languages (%s)"
 msgstr ""
 
-#: includes/class-gap-admin.php:578
+#: includes/class-gap-admin.php:582
 msgid "Translate into missing languages (AI Auto Poster)"
 msgstr ""
 
-#: includes/class-gap-admin.php:581
+#: includes/class-gap-admin.php:585
 msgid "Generate featured image (AI Auto Poster)"
 msgstr ""
 
 #. translators: %d: number of posts queued for translation.
-#: includes/class-gap-admin.php:644
+#: includes/class-gap-admin.php:648
 #, php-format
 msgid "%d post queued for translation. Translations will appear in a few minutes; see the AI Auto Poster log for the result."
 msgid_plural "%d posts queued for translation. Translations will appear in a few minutes; see the AI Auto Poster log for the result."
@@ -459,88 +459,88 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of skipped posts.
-#: includes/class-gap-admin.php:653
+#: includes/class-gap-admin.php:657
 #, php-format
 msgid "%d post skipped: it already has all languages, has no Polylang language, or is already queued."
 msgid_plural "%d posts skipped: they already have all languages, have no Polylang language, or are already queued."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-gap-admin.php:708 includes/class-gap-admin.php:871
+#: includes/class-gap-admin.php:718 includes/class-gap-admin.php:885
 msgid "Starting…"
 msgstr ""
 
-#: includes/class-gap-admin.php:713
+#: includes/class-gap-admin.php:723
 msgid "Image queued…"
 msgstr ""
 
-#: includes/class-gap-admin.php:724 includes/class-gap-admin.php:832
+#: includes/class-gap-admin.php:734 includes/class-gap-admin.php:846
 msgid "Generate a new featured image? It replaces the current one on this post and on translations that show the same or a generated image. The old image stays in the Media Library."
 msgstr ""
 
-#: includes/class-gap-admin.php:725
+#: includes/class-gap-admin.php:735
 msgid "Regenerate"
 msgstr ""
 
-#: includes/class-gap-admin.php:728 includes/class-gap-admin.php:1008
+#: includes/class-gap-admin.php:738 includes/class-gap-admin.php:1022
 msgid "Generate"
 msgstr ""
 
-#: includes/class-gap-admin.php:830
+#: includes/class-gap-admin.php:844
 msgid "Generate image"
 msgstr ""
 
-#: includes/class-gap-admin.php:831
+#: includes/class-gap-admin.php:845
 msgid "Regenerate image"
 msgstr ""
 
-#: includes/class-gap-admin.php:833
+#: includes/class-gap-admin.php:847
 msgid "The post has no featured image."
 msgstr ""
 
-#: includes/class-gap-admin.php:834 includes/class-gap-admin.php:878
+#: includes/class-gap-admin.php:848 includes/class-gap-admin.php:892
 msgid "The post has a featured image."
 msgstr ""
 
 #. translators: 1: current step, 2: elapsed time, e.g. "2 mins".
-#: includes/class-gap-admin.php:851 includes/class-gap-admin.php:1307
+#: includes/class-gap-admin.php:865 includes/class-gap-admin.php:1321
 #, php-format
 msgid "%1$s · running for %2$s"
 msgstr ""
 
 #. translators: 1: current step, 2: elapsed time, e.g. "2 mins".
-#: includes/class-gap-admin.php:852 includes/class-gap-admin.php:1308
+#: includes/class-gap-admin.php:866 includes/class-gap-admin.php:1322
 msgid "Starting"
 msgstr ""
 
-#: includes/class-gap-admin.php:862
+#: includes/class-gap-admin.php:876
 msgid "Queued. Waiting for WP-Cron, which starts when the site gets a visit."
 msgstr ""
 
 #. translators: %s: time, e.g. "14:05".
-#: includes/class-gap-admin.php:864
+#: includes/class-gap-admin.php:878
 #, php-format
 msgid "Queued, starts at %s."
 msgstr ""
 
-#: includes/class-gap-admin.php:903 includes/class-gap-generator.php:763 includes/class-gap-generator.php:847
+#: includes/class-gap-admin.php:917 includes/class-gap-generator.php:817 includes/class-gap-generator.php:901
 msgid "Post not found."
 msgstr ""
 
-#: includes/class-gap-admin.php:911
+#: includes/class-gap-admin.php:925
 msgid "Save the post first: the image is made from its saved title and text."
 msgstr ""
 
-#: includes/class-gap-admin.php:915
+#: includes/class-gap-admin.php:929
 msgid "The saved post already has a featured image. Remove it and update the post first."
 msgstr ""
 
-#: includes/class-gap-admin.php:918
+#: includes/class-gap-admin.php:932
 msgid "The saved post has no featured image to replace. Update the post first."
 msgstr ""
 
 #. translators: %d: number of posts queued for image generation.
-#: includes/class-gap-admin.php:945
+#: includes/class-gap-admin.php:959
 #, php-format
 msgid "%d post queued for image generation. The image will appear in a few minutes; see the AI Auto Poster log for the result."
 msgid_plural "%d posts queued for image generation. Images will appear in a few minutes; see the AI Auto Poster log for the result."
@@ -548,334 +548,346 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of skipped posts.
-#: includes/class-gap-admin.php:954
+#: includes/class-gap-admin.php:968
 #, php-format
 msgid "%d post skipped: it already has a featured image, image generation is off in the settings, or it is already queued."
 msgid_plural "%d posts skipped: they already have a featured image, image generation is off in the settings, or they are already queued."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-gap-admin.php:971
+#: includes/class-gap-admin.php:985
 msgid "Generates an article (with translations and an image) without saving it. The result can be saved as drafts."
 msgstr ""
 
-#: includes/class-gap-admin.php:976
+#: includes/class-gap-admin.php:990
 msgid "Use task settings"
 msgstr ""
 
-#: includes/class-gap-admin.php:979
+#: includes/class-gap-admin.php:993
 msgid "— None —"
 msgstr ""
 
-#: includes/class-gap-admin.php:987
+#: includes/class-gap-admin.php:1001
 msgid "Prompt"
 msgstr ""
 
-#: includes/class-gap-admin.php:1004
+#: includes/class-gap-admin.php:1018
 msgid "Generate an image"
 msgstr ""
 
-#: includes/class-gap-admin.php:1022
+#: includes/class-gap-admin.php:1036
 msgid "Category:"
 msgstr ""
 
-#: includes/class-gap-admin.php:1032
+#: includes/class-gap-admin.php:1046
 msgid "Save as drafts"
 msgstr ""
 
-#: includes/class-gap-admin.php:1059
+#: includes/class-gap-admin.php:1073
 msgid "The test result has expired. Generate it again."
 msgstr ""
 
-#: includes/class-gap-admin.php:1084
+#: includes/class-gap-admin.php:1098
 msgid "Enter keywords."
 msgstr ""
 
-#: includes/class-gap-admin.php:1134
+#: includes/class-gap-admin.php:1148
 msgid "Unknown language."
 msgstr ""
 
-#: includes/class-gap-admin.php:1232
+#: includes/class-gap-admin.php:1246
 msgid "All tasks"
 msgstr ""
 
-#: includes/class-gap-admin.php:1239
+#: includes/class-gap-admin.php:1253
 msgid "Time"
 msgstr ""
 
-#: includes/class-gap-admin.php:1240 includes/class-gap-jobs.php:26
+#: includes/class-gap-admin.php:1254 includes/class-gap-jobs.php:26
 msgid "Task"
 msgstr ""
 
-#: includes/class-gap-admin.php:1241
+#: includes/class-gap-admin.php:1255
 msgid "Level"
 msgstr ""
 
-#: includes/class-gap-admin.php:1243
+#: includes/class-gap-admin.php:1257
 msgid "Message"
 msgstr ""
 
-#: includes/class-gap-admin.php:1248
+#: includes/class-gap-admin.php:1262
 msgid "No entries."
 msgstr ""
 
-#: includes/class-gap-admin.php:1253
+#: includes/class-gap-admin.php:1267
 msgid "test"
 msgstr ""
 
-#: includes/class-gap-admin.php:1271
+#: includes/class-gap-admin.php:1285
 msgid "Clear the log?"
 msgstr ""
 
-#: includes/class-gap-admin.php:1271
+#: includes/class-gap-admin.php:1285
 msgid "Clear log"
 msgstr ""
 
-#: includes/class-gap-admin.php:1287
+#: includes/class-gap-admin.php:1301
 msgid "In progress"
 msgstr ""
 
-#: includes/class-gap-admin.php:1289
+#: includes/class-gap-admin.php:1303
 msgid "Nothing is running or queued right now."
 msgstr ""
 
-#: includes/class-gap-admin.php:1293
+#: includes/class-gap-admin.php:1307
 msgid "Type"
 msgstr ""
 
-#: includes/class-gap-admin.php:1294
+#: includes/class-gap-admin.php:1308
 msgid "Item"
 msgstr ""
 
-#: includes/class-gap-admin.php:1295
+#: includes/class-gap-admin.php:1309
 msgid "State"
 msgstr ""
 
-#: includes/class-gap-admin.php:1296
+#: includes/class-gap-admin.php:1310
 msgid "Details"
 msgstr ""
 
 #. translators: %s: time since the last update, e.g. "35 mins".
-#: includes/class-gap-admin.php:1302
+#: includes/class-gap-admin.php:1316
 #, php-format
 msgid "No updates for %s: the run has probably stopped (e.g. a PHP timeout). It will be allowed to start again."
 msgstr ""
 
-#: includes/class-gap-admin.php:1303
+#: includes/class-gap-admin.php:1317
 msgid "stalled"
 msgstr ""
 
-#: includes/class-gap-admin.php:1311
+#: includes/class-gap-admin.php:1325
 msgid "running"
 msgstr ""
 
-#: includes/class-gap-admin.php:1317
+#: includes/class-gap-admin.php:1331
 msgid "Waiting for WP-Cron, which starts when the site gets a visit."
 msgstr ""
 
 #. translators: %s: time, e.g. "14:05".
-#: includes/class-gap-admin.php:1319
+#: includes/class-gap-admin.php:1333
 #, php-format
 msgid "Starts at %s"
 msgstr ""
 
-#: includes/class-gap-admin.php:1320
+#: includes/class-gap-admin.php:1334
 msgid "queued"
 msgstr ""
 
-#: includes/class-gap-admin.php:1323
+#: includes/class-gap-admin.php:1337
 msgid "Updates automatically every 10 seconds."
 msgstr ""
 
-#: includes/class-gap-admin.php:1356
+#: includes/class-gap-admin.php:1370
 msgid "Log cleared."
 msgstr ""
 
-#: includes/class-gap-admin.php:1367
+#: includes/class-gap-admin.php:1381
 msgid "•••••••• (saved)"
 msgstr ""
 
-#: includes/class-gap-admin.php:1369
+#: includes/class-gap-admin.php:1383
 msgid "Quality: low (cheapest)"
 msgstr ""
 
-#: includes/class-gap-admin.php:1370
+#: includes/class-gap-admin.php:1384
 msgid "Quality: medium"
 msgstr ""
 
-#: includes/class-gap-admin.php:1371
+#: includes/class-gap-admin.php:1385
 msgid "Quality: high"
 msgstr ""
 
-#: includes/class-gap-admin.php:1375
+#: includes/class-gap-admin.php:1389
 msgid "AI Auto Poster settings"
 msgstr ""
 
-#: includes/class-gap-admin.php:1382
+#: includes/class-gap-admin.php:1396
 msgid "Provider"
 msgstr ""
 
-#: includes/class-gap-admin.php:1389
+#: includes/class-gap-admin.php:1403
 msgid "Detected automatically from the key: <code>gsk_…</code> is Groq, <code>xai-…</code> is xAI Grok. The image service is configured separately below."
 msgstr ""
 
-#: includes/class-gap-admin.php:1393
+#: includes/class-gap-admin.php:1407
 msgid "API key"
 msgstr ""
 
-#: includes/class-gap-admin.php:1396
+#: includes/class-gap-admin.php:1410
 msgid "The key is set by the <code>GAP_API_KEY</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1398
+#: includes/class-gap-admin.php:1412
 msgid "gsk_… or xai-…"
 msgstr ""
 
-#: includes/class-gap-admin.php:1399
+#: includes/class-gap-admin.php:1413
 msgid "Leave empty to keep the saved key. It is safer to set it in wp-config.php: <code>define( 'GAP_API_KEY', 'gsk_...' );</code>"
 msgstr ""
 
-#: includes/class-gap-admin.php:1402
+#: includes/class-gap-admin.php:1416
 msgid "Check connection"
 msgstr ""
 
-#: includes/class-gap-admin.php:1409
+#: includes/class-gap-admin.php:1423
 msgid "Text model"
 msgstr ""
 
 #. translators: 1: default Groq model, 2: default xAI model.
-#: includes/class-gap-admin.php:1417
+#: includes/class-gap-admin.php:1431
 #, php-format
 msgid "Defaults: Groq — <code>%1$s</code>, xAI — <code>%2$s</code>. The list of available models appears after checking the connection."
 msgstr ""
 
-#: includes/class-gap-admin.php:1427
+#: includes/class-gap-admin.php:1441
+msgid "Post types"
+msgstr ""
+
+#: includes/class-gap-admin.php:1443
+msgid "Apply to"
+msgstr ""
+
+#: includes/class-gap-admin.php:1449
+msgid "Standard and custom post types that get the \"Image\" column, the AI Auto Poster box in the editor, image generation and \"Translate into missing languages\". Images need a type with featured images; translations need a type that Polylang translates. Generation tasks always create posts."
+msgstr ""
+
+#: includes/class-gap-admin.php:1452
 msgid "Images"
 msgstr ""
 
-#: includes/class-gap-admin.php:1429
+#: includes/class-gap-admin.php:1454
 msgid "Image service"
 msgstr ""
 
-#: includes/class-gap-admin.php:1442
+#: includes/class-gap-admin.php:1467
 msgid "AI Horde API key"
 msgstr ""
 
-#: includes/class-gap-admin.php:1445
+#: includes/class-gap-admin.php:1470
 msgid "Set by the <code>GAP_HORDE_API_KEY</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1447
+#: includes/class-gap-admin.php:1472
 msgid "optional"
 msgstr ""
 
-#: includes/class-gap-admin.php:1448
+#: includes/class-gap-admin.php:1473
 msgid "Recommended. Without a key the anonymous key is used: it works, but anonymous jobs are served last, so when the Horde is busy they often wait longer than 20 minutes and are dropped. A free personal key (no email needed) is available at <a href=\"https://aihorde.net/register\" target=\"_blank\" rel=\"noopener\">aihorde.net/register</a>; it is served before anonymous jobs, and kudos (earned e.g. by rating images on the Horde) raise the priority further. Leave empty to keep the saved key."
 msgstr ""
 
-#: includes/class-gap-admin.php:1453
+#: includes/class-gap-admin.php:1478
 msgid "AI Horde model"
 msgstr ""
 
 #. translators: %s: default model list.
-#: includes/class-gap-admin.php:1458
+#: includes/class-gap-admin.php:1483
 #, php-format
 msgid "Default: <code>%s</code>. Separate models with commas: the more models, the more workers can take the job. Empty means any available model (fastest, but quality varies). The models currently online, with their queues, are at <a href=\"https://aihorde.net/api/v2/status/models?type=image\" target=\"_blank\" rel=\"noopener\">aihorde.net</a>. Images are 1024×576 (704×384 when the Horde is busy)."
 msgstr ""
 
-#: includes/class-gap-admin.php:1465
+#: includes/class-gap-admin.php:1490
 msgid "Maximum wait, min"
 msgstr ""
 
-#: includes/class-gap-admin.php:1468
+#: includes/class-gap-admin.php:1493
 msgid "How long a task or a \"Generate image\" action waits for AI Horde (the test page waits at most 9 minutes). The Horde itself drops a request that no worker has taken for about 20 minutes, so a longer wait only helps when the image is already being generated. When the queue is too long, the image is retried automatically in 15 minutes, up to 3 attempts, also for posts a task has just published without one."
 msgstr ""
 
-#: includes/class-gap-admin.php:1473
+#: includes/class-gap-admin.php:1498
 msgid "Cloudflare Account ID"
 msgstr ""
 
-#: includes/class-gap-admin.php:1476
+#: includes/class-gap-admin.php:1501
 msgid "Free account at <a href=\"https://dash.cloudflare.com/sign-up\" target=\"_blank\" rel=\"noopener\">dash.cloudflare.com</a> → <em>AI → Workers AI → Use REST API</em>: the Account ID and the «Create a Workers AI API Token» button are there. The free daily Workers AI allowance easily covers a few images a day; above it, requests are rejected without a paid plan."
 msgstr ""
 
-#: includes/class-gap-admin.php:1480
+#: includes/class-gap-admin.php:1505
 msgid "Cloudflare API token"
 msgstr ""
 
-#: includes/class-gap-admin.php:1483
+#: includes/class-gap-admin.php:1508
 msgid "Set by the <code>GAP_CF_API_TOKEN</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1486
+#: includes/class-gap-admin.php:1511
 msgid "Leave empty to keep the saved token."
 msgstr ""
 
-#: includes/class-gap-admin.php:1491
+#: includes/class-gap-admin.php:1516
 msgid "Cloudflare model"
 msgstr ""
 
-#: includes/class-gap-admin.php:1494
+#: includes/class-gap-admin.php:1519
 msgid "Default: <code>@cf/black-forest-labs/flux-1-schnell</code>."
 msgstr ""
 
-#: includes/class-gap-admin.php:1499
+#: includes/class-gap-admin.php:1524
 msgid "OpenAI API key"
 msgstr ""
 
-#: includes/class-gap-admin.php:1502
+#: includes/class-gap-admin.php:1527
 msgid "Set by the <code>GAP_OPENAI_API_KEY</code> constant in wp-config.php."
 msgstr ""
 
-#: includes/class-gap-admin.php:1505
+#: includes/class-gap-admin.php:1530
 msgid "platform.openai.com → API keys. A topped-up balance is required; OpenAI may require organization verification for GPT Image models."
 msgstr ""
 
-#: includes/class-gap-admin.php:1510
+#: includes/class-gap-admin.php:1535
 msgid "OpenAI model"
 msgstr ""
 
-#: includes/class-gap-admin.php:1518
+#: includes/class-gap-admin.php:1543
 msgid "E.g. <code>gpt-image-1-mini</code> (cheapest) or a newer GPT Image model. Quality applies to GPT Image models."
 msgstr ""
 
-#: includes/class-gap-admin.php:1523
+#: includes/class-gap-admin.php:1548
 msgid "xAI model"
 msgstr ""
 
 #. translators: %s: default xAI image model.
-#: includes/class-gap-admin.php:1531
+#: includes/class-gap-admin.php:1556
 #, php-format
 msgid "Works only with an xAI key in the «API key» field above, e.g. <code>%s</code>."
 msgstr ""
 
-#: includes/class-gap-admin.php:1539
+#: includes/class-gap-admin.php:1564
 msgid "Text generation parameters"
 msgstr ""
 
-#: includes/class-gap-admin.php:1541
+#: includes/class-gap-admin.php:1566
 msgid "Temperature"
 msgstr ""
 
-#: includes/class-gap-admin.php:1545
+#: includes/class-gap-admin.php:1570
 msgid "Request timeout, s"
 msgstr ""
 
-#: includes/class-gap-admin.php:1549
+#: includes/class-gap-admin.php:1574
 msgid "Master prompt"
 msgstr ""
 
-#: includes/class-gap-admin.php:1552
+#: includes/class-gap-admin.php:1577
 msgid "Placeholders: <code>{keywords}</code> — the run's keywords, <code>{chars}</code> — length, <code>{site_name}</code> — site name, <code>{language}</code> — article language. Without <code>{keywords}</code> the keywords are appended at the end. The plugin sets the reply format, length and language itself, so there is no need to describe them in the prompt."
 msgstr ""
 
 #. translators: %s: provider name, e.g. "Groq".
-#: includes/class-gap-admin.php:1616
+#: includes/class-gap-admin.php:1642
 #, php-format
 msgid "Settings saved. Provider: %s."
 msgstr ""
 
-#: includes/class-gap-admin.php:1618
+#: includes/class-gap-admin.php:1644
 msgid "It was detected from the key format."
 msgstr ""
 
@@ -945,91 +957,91 @@ msgstr ""
 msgid "The API returned an image in an unknown format."
 msgstr ""
 
-#: includes/class-gap-generator.php:532
+#: includes/class-gap-generator.php:543
 msgid "Could not create the post."
 msgstr ""
 
 #. translators: 1: language code, 2: error message.
-#: includes/class-gap-generator.php:674 includes/class-gap-generator.php:928
+#: includes/class-gap-generator.php:726 includes/class-gap-generator.php:983
 #, php-format
 msgid "[%1$s] publishing: %2$s"
 msgstr ""
 
 #. translators: %s: error message.
-#: includes/class-gap-generator.php:747
+#: includes/class-gap-generator.php:801
 #, php-format
 msgid "Could not write an image description, the title was used instead: %s"
 msgstr ""
 
 #. translators: %s: error message.
-#: includes/class-gap-generator.php:748
+#: includes/class-gap-generator.php:802
 msgid "Could not write an image description, the title was used instead."
 msgstr ""
 
-#: includes/class-gap-generator.php:779
+#: includes/class-gap-generator.php:833
 msgid "Writing the image description"
 msgstr ""
 
-#: includes/class-gap-generator.php:784 includes/class-gap-generator.php:986
+#: includes/class-gap-generator.php:838 includes/class-gap-generator.php:1041
 msgid "Generating the image"
 msgstr ""
 
-#: includes/class-gap-generator.php:790
+#: includes/class-gap-generator.php:844
 msgid "Saving the image"
 msgstr ""
 
-#: includes/class-gap-generator.php:851
+#: includes/class-gap-generator.php:905
 msgid "The post has no Polylang language."
 msgstr ""
 
 #. translators: %s: language name.
-#: includes/class-gap-generator.php:889 includes/class-gap-generator.php:975
+#: includes/class-gap-generator.php:944 includes/class-gap-generator.php:1030
 #, php-format
 msgid "Translating into %s"
 msgstr ""
 
 #. translators: 1: language code, 2: error message.
-#: includes/class-gap-generator.php:892 includes/class-gap-generator.php:978
+#: includes/class-gap-generator.php:947 includes/class-gap-generator.php:1033
 #, php-format
 msgid "[%1$s] translation: %2$s"
 msgstr ""
 
-#: includes/class-gap-generator.php:949
+#: includes/class-gap-generator.php:1004
 msgid "The task has no keywords."
 msgstr ""
 
 #. translators: %s: keywords.
-#: includes/class-gap-generator.php:956
+#: includes/class-gap-generator.php:1011
 #, php-format
 msgid "Writing the article: %s"
 msgstr ""
 
-#: includes/class-gap-generator.php:995
+#: includes/class-gap-generator.php:1050
 msgid "Saving the posts"
 msgstr ""
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-generator.php:1020
+#: includes/class-gap-generator.php:1075
 #, php-format
 msgid "\"%1$s\" — %2$s%3$s"
 msgstr ""
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-generator.php:1022
+#: includes/class-gap-generator.php:1077
 msgid "published"
 msgstr ""
 
-#: includes/class-gap-generator.php:1022
+#: includes/class-gap-generator.php:1077
 msgid "saved as a draft"
 msgstr ""
 
 #. translators: %s: list of warnings.
-#: includes/class-gap-generator.php:1027 includes/class-gap-scheduler.php:112 includes/class-gap-scheduler.php:177
+#: includes/class-gap-generator.php:1082 includes/class-gap-scheduler.php:112 includes/class-gap-scheduler.php:177
 #, php-format
 msgid "Warnings: %s"
 msgstr ""
 
-#: includes/class-gap-image-client.php:24 includes/class-gap-plugin.php:187
+#: includes/class-gap-image-client.php:24 includes/class-gap-plugin.php:217
 msgid "Image generation is disabled in the settings."
 msgstr ""
 
@@ -1090,39 +1102,39 @@ msgstr ""
 msgid "xAI Grok (console.x.ai, key xai-…)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:111
+#: includes/class-gap-plugin.php:141
 msgid "Do not generate"
 msgstr ""
 
-#: includes/class-gap-plugin.php:112
+#: includes/class-gap-plugin.php:142
 msgid "AI Horde — free, no sign-up needed (volunteer GPUs: slower, from 30 s to several minutes)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:113
+#: includes/class-gap-plugin.php:143
 msgid "Cloudflare Workers AI — free daily allowance (FLUX.1 schnell)"
 msgstr ""
 
-#: includes/class-gap-plugin.php:114
+#: includes/class-gap-plugin.php:144
 msgid "OpenAI — paid, about $0.005–0.05 per image"
 msgstr ""
 
-#: includes/class-gap-plugin.php:115
+#: includes/class-gap-plugin.php:145
 msgid "xAI Grok — paid, only when the text provider is also xAI"
 msgstr ""
 
-#: includes/class-gap-plugin.php:178
+#: includes/class-gap-plugin.php:208
 msgid "The Cloudflare Account ID or API token is not set."
 msgstr ""
 
-#: includes/class-gap-plugin.php:180
+#: includes/class-gap-plugin.php:210
 msgid "The OpenAI API key is not set."
 msgstr ""
 
-#: includes/class-gap-plugin.php:183
+#: includes/class-gap-plugin.php:213
 msgid "xAI images are available only with an xAI key as the text provider."
 msgstr ""
 
-#: includes/class-gap-plugin.php:185
+#: includes/class-gap-plugin.php:215
 msgid "The xAI image model is not set."
 msgstr ""
 

@@ -103,7 +103,37 @@ class GAP_Plugin {
 			'horde_key'      => '', // Empty = anonymous key.
 			'horde_model'    => self::HORDE_MODELS,
 			'horde_wait'     => 20, // Minutes; a request nobody takes is dropped by the Horde after about 20.
+			'post_types'     => array( 'post' ),
 		);
+	}
+
+	/**
+	 * Post types the list column, editor box, image and translation actions apply to.
+	 * Reads the option directly: it runs on plugins_loaded, before translations may be loaded.
+	 *
+	 * @return string[]
+	 */
+	public static function enabled_post_types() {
+		$s     = (array) get_option( self::OPTION, array() );
+		$types = isset( $s['post_types'] ) && is_array( $s['post_types'] ) ? $s['post_types'] : array( 'post' );
+		return array_values( array_filter( array_map( 'sanitize_key', $types ) ) );
+	}
+
+	public static function supports_type( $post_type ) {
+		return in_array( (string) $post_type, self::enabled_post_types(), true );
+	}
+
+	/** @return array slug => label of standard and custom post types that have admin screens. */
+	public static function post_type_options() {
+		$out = array();
+		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $slug => $type ) {
+			// Media and WordPress' own internal types (blocks, templates, navigation, fonts...).
+			if ( 'attachment' === $slug || 0 === strpos( $slug, 'wp_' ) ) {
+				continue;
+			}
+			$out[ $slug ] = $type->labels->name;
+		}
+		return $out;
 	}
 
 	public static function image_providers() {

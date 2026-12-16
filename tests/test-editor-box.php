@@ -16,9 +16,10 @@ function has_post_thumbnail($id){ return !empty($GLOBALS['thumbs'][$id]); }
 function get_post_thumbnail_id($id){ return $GLOBALS['thumbs'][$id] ?? 0; }
 function _wp_post_thumbnail_html($t,$p){ return "<img data-id=\"$t\">"; }
 function get_post_meta($id,$k,$s=false){ return $GLOBALS['meta'][$id][$k] ?? ''; }
+function post_type_supports($t,$f){ return true; }
 function delete_post_meta($id,$k){ unset($GLOBALS['meta'][$id][$k]); }
 function wp_next_scheduled($h,$a){ return $GLOBALS['next'][$a[0]] ?? false; }
-class GAP_Plugin { static function images_problem(){ return $GLOBALS['problem']; } static function images_supported(){ return ''===$GLOBALS['problem']; } }
+class GAP_Plugin { static function supports_type($t){ return in_array($t, $GLOBALS['types'] ?? ['post'], true); } static function images_problem(){ return $GLOBALS['problem']; } static function images_supported(){ return ''===$GLOBALS['problem']; } }
 class GAP_Scheduler { const HOOK_IMAGE='gap_image_post'; static function queue_image($id,$delay=0,$replace=false){ $GLOBALS['next'][$id]=time(); $GLOBALS['replace'][$id]=$replace; return true; } }
 require GAP_TEST_PLUGIN.'/includes/class-gap-jobs.php';
 require GAP_TEST_PLUGIN.'/includes/class-gap-admin.php';

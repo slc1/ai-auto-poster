@@ -17,12 +17,16 @@ class GAP_Admin {
 		add_action( 'admin_post_gap_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_gap_clear_logs', array( __CLASS__, 'handle_clear_logs' ) );
 
+		// Hierarchical types (pages) use page_row_actions.
 		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_translate' ), 10, 2 );
-		add_filter( 'manage_post_posts_columns', array( __CLASS__, 'add_image_column' ) );
-		add_action( 'manage_post_posts_custom_column', array( __CLASS__, 'render_image_column' ), 10, 2 );
+		add_filter( 'page_row_actions', array( __CLASS__, 'row_action_translate' ), 10, 2 );
+		foreach ( GAP_Plugin::enabled_post_types() as $type ) {
+			add_filter( "manage_{$type}_posts_columns", array( __CLASS__, 'add_image_column' ) );
+			add_action( "manage_{$type}_posts_custom_column", array( __CLASS__, 'render_image_column' ), 10, 2 );
+			add_filter( "bulk_actions-edit-{$type}", array( __CLASS__, 'bulk_action_register' ) );
+			add_filter( "handle_bulk_actions-edit-{$type}", array( __CLASS__, 'bulk_action_handle' ), 10, 3 );
+		}
 		add_action( 'admin_head-edit.php', array( __CLASS__, 'image_column_styles' ) );
-		add_filter( 'bulk_actions-edit-post', array( __CLASS__, 'bulk_action_register' ) );
-		add_filter( 'handle_bulk_actions-edit-post', array( __CLASS__, 'bulk_action_handle' ), 10, 3 );
 		add_action( 'admin_post_gap_translate', array( __CLASS__, 'handle_translate' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'translate_notice' ) );
 		add_action( 'admin_post_gap_image', array( __CLASS__, 'handle_image' ) );
@@ -36,7 +40,7 @@ class GAP_Admin {
 
 		add_action( 'wp_ajax_gap_models', array( __CLASS__, 'ajax_models' ) );
 		add_action( 'wp_ajax_gap_jobs', array( __CLASS__, 'ajax_jobs' ) );
-		add_action( 'add_meta_boxes_post', array( __CLASS__, 'add_image_box' ) );
+		add_action( 'add_meta_boxes', array( __CLASS__, 'add_image_box' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'image_box_assets' ) );
 		add_action( 'wp_ajax_gap_post_image', array( __CLASS__, 'ajax_post_image' ) );
 		add_action( 'wp_ajax_gap_post_image_status', array( __CLASS__, 'ajax_post_image_status' ) );
@@ -556,7 +560,7 @@ class GAP_Admin {
 	 * ======================================================= */
 
 	public static function row_action_translate( $actions, $post ) {
-		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) ) {
+		if ( ! GAP_Plugin::supports_type( $post->post_type ) || ! current_user_can( self::CAP ) ) {
 			return $actions;
 		}
 		if ( GAP_Scheduler::translation_queued( $post->ID ) ) {
@@ -593,7 +597,7 @@ class GAP_Admin {
 		$queued  = 0;
 		$skipped = 0;
 		foreach ( array_map( 'intval', (array) $post_ids ) as $id ) {
-			if ( 'post' === get_post_type( $id ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id ) ) {
+			if ( GAP_Plugin::supports_type( get_post_type( $id ) ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id ) ) {
 				++$queued;
 			} else {
 				++$skipped;
@@ -614,7 +618,7 @@ class GAP_Admin {
 	public static function handle_translate() {
 		$id = (int) ( $_GET['post'] ?? 0 ); // phpcs:ignore
 		self::guard( 'gap_translate_' . $id );
-		$queued = 'post' === get_post_type( $id ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id );
+		$queued = GAP_Plugin::supports_type( get_post_type( $id ) ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id );
 		if ( $queued ) {
 			spawn_cron();
 		}
@@ -664,7 +668,9 @@ class GAP_Admin {
 	 * "regenerate" ($replace) for posts with one.
 	 */
 	private static function can_add_image( $post_id, $replace = false ) {
-		return 'post' === get_post_type( $post_id )
+		$type = get_post_type( $post_id );
+		return GAP_Plugin::supports_type( $type )
+			&& post_type_supports( $type, 'thumbnail' )
 			&& has_post_thumbnail( $post_id ) === (bool) $replace
 			&& GAP_Plugin::images_supported();
 	}
@@ -678,6 +684,10 @@ class GAP_Admin {
 
 	/** "Image" column of the Posts list; WordPress lists it under Screen Options, where it can be hidden. */
 	public static function add_image_column( $columns ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && $screen->post_type && ! post_type_supports( $screen->post_type, 'thumbnail' ) ) {
+			return $columns;
+		}
 		$out = array();
 		foreach ( $columns as $key => $label ) {
 			if ( 'title' === $key ) {
@@ -730,7 +740,7 @@ class GAP_Admin {
 	}
 
 	public static function image_column_styles() {
-		if ( 'post' !== ( get_current_screen()->post_type ?? '' ) ) {
+		if ( ! GAP_Plugin::supports_type( get_current_screen()->post_type ?? '' ) ) {
 			return;
 		}
 		echo '<style>
@@ -792,11 +802,14 @@ class GAP_Admin {
 	/* ---------- Post editor box ---------- */
 
 	/** Sidebar box of the post editor (block and classic), shown while image generation is configured. */
-	public static function add_image_box( $post ) {
+	public static function add_image_box( $post_type, $post = null ) {
+		if ( ! GAP_Plugin::supports_type( $post_type ) || ! post_type_supports( $post_type, 'thumbnail' ) ) {
+			return;
+		}
 		if ( ! current_user_can( self::CAP ) || ! GAP_Plugin::images_supported() ) {
 			return;
 		}
-		add_meta_box( 'gap-image-box', 'AI Auto Poster', array( __CLASS__, 'render_image_box' ), 'post', 'side', 'low' );
+		add_meta_box( 'gap-image-box', 'AI Auto Poster', array( __CLASS__, 'render_image_box' ), $post_type, 'side', 'low' );
 	}
 
 	public static function render_image_box( $post ) {
@@ -808,7 +821,8 @@ class GAP_Admin {
 	}
 
 	public static function image_box_assets( $hook ) {
-		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || 'post' !== get_current_screen()->post_type ) {
+		$type = get_current_screen()->post_type ?? '';
+		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! GAP_Plugin::supports_type( $type ) || ! post_type_supports( $type, 'thumbnail' ) ) {
 			return;
 		}
 		if ( ! current_user_can( self::CAP ) || ! GAP_Plugin::images_supported() ) {
@@ -899,7 +913,7 @@ class GAP_Admin {
 		}
 		check_ajax_referer( 'gap_ajax', 'nonce' );
 		$post = get_post( (int) ( $_POST['post'] ?? 0 ) ); // phpcs:ignore
-		if ( ! $post || 'post' !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! $post || ! GAP_Plugin::supports_type( $post->post_type ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			wp_send_json_error( array( 'message' => __( 'Post not found.', 'ai-auto-poster' ) ) );
 		}
 		return $post;
@@ -1424,6 +1438,17 @@ class GAP_Admin {
 						</td>
 					</tr>
 					<datalist id="gap-models"></datalist>
+					<tr><th colspan="2"><h2 class="gap-section"><?php esc_html_e( 'Post types', 'ai-auto-poster' ); ?></h2></th></tr>
+					<tr>
+						<th><?php esc_html_e( 'Apply to', 'ai-auto-poster' ); ?></th>
+						<td>
+							<?php $enabled = GAP_Plugin::enabled_post_types(); ?>
+							<?php foreach ( GAP_Plugin::post_type_options() as $slug => $label ) : ?>
+								<label class="gap-radio"><input type="checkbox" name="post_types[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $enabled, true ) ); ?>> <?php echo esc_html( $label ); ?> <code><?php echo esc_html( $slug ); ?></code></label><br>
+							<?php endforeach; ?>
+							<p class="description"><?php esc_html_e( 'Standard and custom post types that get the "Image" column, the AI Auto Poster box in the editor, image generation and "Translate into missing languages". Images need a type with featured images; translations need a type that Polylang translates. Generation tasks always create posts.', 'ai-auto-poster' ); ?></p>
+						</td>
+					</tr>
 					<tr><th colspan="2"><h2 class="gap-section"><?php esc_html_e( 'Images', 'ai-auto-poster' ); ?></h2></th></tr>
 					<tr>
 						<th><?php esc_html_e( 'Image service', 'ai-auto-poster' ); ?></th>
@@ -1593,6 +1618,7 @@ class GAP_Admin {
 		$new['cf_model']       = sanitize_text_field( $p['cf_model'] ?? '' ) ?: $def['cf_model'];
 		$new['openai_model']   = sanitize_text_field( $p['openai_model'] ?? '' ) ?: $def['openai_model'];
 		$new['horde_model']    = sanitize_text_field( $p['horde_model'] ?? '' );
+		$new['post_types']     = array_values( array_intersect( array_keys( GAP_Plugin::post_type_options() ), array_map( 'sanitize_key', (array) ( $p['post_types'] ?? array() ) ) ) );
 		$new['horde_wait']     = min( 60, max( 5, (int) ( $p['horde_wait'] ?? $def['horde_wait'] ) ) );
 		$new['openai_quality'] = in_array( $p['openai_quality'] ?? '', array( 'low', 'medium', 'high' ), true ) ? $p['openai_quality'] : 'low';
 		// Secret fields are rendered empty: an empty submit keeps the stored value.

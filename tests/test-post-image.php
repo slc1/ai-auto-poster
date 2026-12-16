@@ -47,6 +47,7 @@ function pll_get_post_translations($id){ $t=['uk'=>10,'en'=>11,'ru'=>12]; if(iss
 
 class GAP_Chat { function chat($m,$model,$x){ $GLOBALS['chat_msgs']=$m; return is_array($GLOBALS['chat']) ? $GLOBALS['chat'] : $GLOBALS['chat']; } }
 class GAP_Plugin {
+	static function supports_type($t){ return in_array($t, $GLOBALS['types'] ?? ['post'], true); }
 	static function settings(){ return ['text_model'=>'m']; }
 	static function client(){ return new GAP_Chat(); }
 	static function images_problem(){ return $GLOBALS['problem']; }
