@@ -1,0 +1,61 @@
+# AI Auto Poster
+
+A WordPress plugin that generates and publishes posts with AI on a WP-Cron schedule.
+
+- Text: **Groq** (key `gsk_…`) or **xAI Grok** (key `xai-…`). The provider is detected from the key.
+- Images (optional): **Cloudflare Workers AI** (free daily allowance), **OpenAI** or **xAI**.
+- Tasks: master prompt + keywords, length in characters (the article always ends logically), publish or save as draft, image on/off, category, author, schedule.
+- **Polylang**: the article is written in the main language and translated into the others; the posts are linked as translations. A "Translate into missing languages" action in the Posts list works for any post.
+- **Cyr2Lat**: slugs are transliterated with the table of the post's language.
+- **Yoast SEO**: meta description and focus keyphrase are filled in.
+- Test generation with a preview, and a run log.
+
+The interface is in English with a Ukrainian translation included. WordPress picks the language from **Settings → General → Site Language**, or from the user's own **Language** in their profile.
+
+## Installation
+
+1. Copy the folder to `wp-content/plugins/ai-auto-poster/` and activate the plugin.
+2. **AI Auto Poster → Settings**: paste the API key, click **Check connection** and pick a model (`openai/gpt-oss-120b` is recommended for Groq).
+3. Optionally set up an image service.
+4. Check the output on **Test generation**, then create a task.
+
+API keys can be defined in `wp-config.php` instead of the database:
+
+```php
+define( 'GAP_API_KEY', 'gsk_...' );          // Groq or xAI
+define( 'GAP_OPENAI_API_KEY', 'sk-...' );    // OpenAI images
+define( 'GAP_CF_API_TOKEN', '...' );         // Cloudflare images
+```
+
+## Scheduling
+
+WP-Cron runs when the site gets visits. For an exact schedule, add a system cron job, e.g.:
+
+```
+*/5 * * * * curl -s https://example.com/wp-cron.php > /dev/null
+```
+
+## Translations
+
+Files are in `languages/`: the template `ai-auto-poster.pot`, plus `ai-auto-poster-uk.po` with its compiled `.mo` and `.l10n.php` files. To add a language, create `ai-auto-poster-{locale}.po` from the template (e.g. with Poedit), then compile it. After changing strings in the code, regenerate the files with [WP-CLI](https://wp-cli.org/):
+
+```
+wp i18n make-pot . languages/ai-auto-poster.pot
+wp i18n update-po languages/ai-auto-poster.pot languages
+wp i18n make-mo languages
+wp i18n make-php languages
+```
+
+The default master prompt is translated too, so new installs get it in the site language. A prompt that was already saved in the settings stays as it is.
+
+## Important
+
+Deleting the plugin with the **Delete** button in wp-admin runs `uninstall.php`, which **erases tasks, the log and the settings** (generated posts are kept). To update, replace the files instead of deleting the plugin.
+
+## Requirements
+
+WordPress 6.0+, PHP 7.4+. Optional: Polylang 3.7+, Cyr2Lat, Yoast SEO.
+
+## License
+
+[GPL-2.0-or-later](LICENSE), the same license as WordPress.

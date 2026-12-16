@@ -1,0 +1,1205 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+class GAP_Admin {
+
+	const CAP       = 'manage_options';
+	const TEST_TTL  = HOUR_IN_SECONDS;
+	const MIN_CHARS = 300;
+	const MAX_CHARS = 30000;
+
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+
+		add_action( 'admin_post_gap_save_task', array( __CLASS__, 'handle_save_task' ) );
+		add_action( 'admin_post_gap_task_action', array( __CLASS__, 'handle_task_action' ) );
+		add_action( 'admin_post_gap_save_settings', array( __CLASS__, 'handle_save_settings' ) );
+		add_action( 'admin_post_gap_clear_logs', array( __CLASS__, 'handle_clear_logs' ) );
+
+		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_translate' ), 10, 2 );
+		add_filter( 'bulk_actions-edit-post', array( __CLASS__, 'bulk_action_register' ) );
+		add_filter( 'handle_bulk_actions-edit-post', array( __CLASS__, 'bulk_action_handle' ), 10, 3 );
+		add_action( 'admin_post_gap_translate', array( __CLASS__, 'handle_translate' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'translate_notice' ) );
+		add_filter(
+			'removable_query_args',
+			static function ( $args ) {
+				return array_merge( $args, array( 'gap_tr_queued', 'gap_tr_skipped' ) );
+			}
+		);
+
+		add_action( 'wp_ajax_gap_models', array( __CLASS__, 'ajax_models' ) );
+		add_action( 'wp_ajax_gap_test_text', array( __CLASS__, 'ajax_test_text' ) );
+		add_action( 'wp_ajax_gap_test_translate', array( __CLASS__, 'ajax_test_translate' ) );
+		add_action( 'wp_ajax_gap_test_image', array( __CLASS__, 'ajax_test_image' ) );
+		add_action( 'wp_ajax_gap_test_save', array( __CLASS__, 'ajax_test_save' ) );
+	}
+
+	public static function menu() {
+		add_menu_page( 'AI Auto Poster', 'AI Auto Poster', self::CAP, 'gap-tasks', array( __CLASS__, 'page_tasks' ), 'dashicons-edit-large', 26 );
+		add_submenu_page( 'gap-tasks', __( 'Tasks', 'ai-auto-poster' ), __( 'Tasks', 'ai-auto-poster' ), self::CAP, 'gap-tasks', array( __CLASS__, 'page_tasks' ) );
+		add_submenu_page( 'gap-tasks', __( 'Test generation', 'ai-auto-poster' ), __( 'Test generation', 'ai-auto-poster' ), self::CAP, 'gap-test', array( __CLASS__, 'page_test' ) );
+		add_submenu_page( 'gap-tasks', __( 'Log', 'ai-auto-poster' ), __( 'Log', 'ai-auto-poster' ), self::CAP, 'gap-logs', array( __CLASS__, 'page_logs' ) );
+		add_submenu_page( 'gap-tasks', __( 'Settings', 'ai-auto-poster' ), __( 'Settings', 'ai-auto-poster' ), self::CAP, 'gap-settings', array( __CLASS__, 'page_settings' ) );
+	}
+
+	public static function assets( $hook ) {
+		if ( false === strpos( (string) $hook, 'gap-' ) ) {
+			return;
+		}
+		wp_enqueue_style( 'gap-admin', GAP_URL . 'assets/admin.css', array(), GAP_VERSION );
+		wp_enqueue_script( 'gap-admin', GAP_URL . 'assets/admin.js', array(), GAP_VERSION, true );
+
+		$tasks = array();
+		foreach ( GAP_DB::get_tasks() as $t ) {
+			$tasks[ $t->id ] = array(
+				'prompt'    => (string) $t->prompt,
+				'keywords'  => GAP_Generator::pick_keywords( $t ),
+				'chars'     => (int) $t->char_count,
+				'image'     => (bool) $t->generate_image,
+				'languages' => GAP_Generator::resolve_languages( $t->languages ),
+				'category'  => (int) $t->category_id,
+			);
+		}
+		wp_localize_script(
+			'gap-admin',
+			'GAP',
+			array(
+				'ajax'         => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( 'gap_ajax' ),
+				'masterPrompt' => GAP_Plugin::settings()['master_prompt'],
+				'tasks'        => $tasks,
+				'languages'    => GAP_Generator::languages(),
+				'i18n'         => self::js_strings(),
+			)
+		);
+	}
+
+	/** Strings used by admin.js; %s / %d are replaced in JS in order. */
+	private static function js_strings() {
+		return array(
+			'emptyResponse'   => __( 'empty response (possibly a server timeout)', 'ai-auto-poster' ),
+			'unknownError'    => __( 'Unknown error', 'ai-auto-poster' ),
+			'article'         => __( 'Article', 'ai-auto-poster' ),
+			'connectionOk'    => __( 'Connection works. Available models: %s', 'ai-auto-poster' ),
+			'charsCount'      => __( '%d characters', 'ai-auto-poster' ),
+			'charsTarget'     => __( '(target %1$d, %2$d%%)', 'ai-auto-poster' ),
+			'title'           => __( 'Title', 'ai-auto-poster' ),
+			'length'          => __( 'Length', 'ai-auto-poster' ),
+			'excerpt'         => __( 'Excerpt', 'ai-auto-poster' ),
+			'metaDescription' => __( 'Meta description', 'ai-auto-poster' ),
+			'focusKeyword'    => __( 'Focus keyphrase', 'ai-auto-poster' ),
+			'tags'            => __( 'Tags', 'ai-auto-poster' ),
+			'tokens'          => __( 'Tokens', 'ai-auto-poster' ),
+			'generating'      => __( 'Generating the article…', 'ai-auto-poster' ),
+			'articleDone'     => __( 'Article (%1$s) — %2$s s', 'ai-auto-poster' ),
+			'translating'     => __( 'Translation: %s…', 'ai-auto-poster' ),
+			'translateDone'   => __( 'Translation: %1$s — %2$s s', 'ai-auto-poster' ),
+			'translateFailed' => __( 'Translation %1$s: %2$s', 'ai-auto-poster' ),
+			'imageGenerating' => __( 'Generating the image…', 'ai-auto-poster' ),
+			'imageDone'       => __( 'Image — %s s', 'ai-auto-poster' ),
+			'imageFailed'     => __( 'Image: %s', 'ai-auto-poster' ),
+			'imagePrompt'     => __( 'Prompt: %s', 'ai-auto-poster' ),
+			'error'           => __( 'Error: %s', 'ai-auto-poster' ),
+			'savedDrafts'     => __( 'Saved as drafts:', 'ai-auto-poster' ),
+		);
+	}
+
+	/* =========================================================
+	 * Helpers
+	 * ======================================================= */
+
+	private static function guard( $nonce_action ) {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'ai-auto-poster' ), 403 );
+		}
+		check_admin_referer( $nonce_action );
+	}
+
+	private static function redirect( $page, $msg = '', $extra = array() ) {
+		$args = array_merge( array( 'page' => $page ), $extra );
+		if ( $msg ) {
+			$args['gap_msg'] = rawurlencode( $msg );
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	private static function notice() {
+		if ( empty( $_GET['gap_msg'] ) ) { // phpcs:ignore
+			return;
+		}
+		$msg = sanitize_text_field( rawurldecode( wp_unslash( $_GET['gap_msg'] ) ) ); // phpcs:ignore
+		$cls = ! empty( $_GET['gap_err'] ) ? 'notice-error' : 'notice-success'; // phpcs:ignore
+		printf( '<div class="notice %s is-dismissible"><p>%s</p></div>', esc_attr( $cls ), esc_html( $msg ) );
+	}
+
+	private static function cron_notice() {
+		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+			printf(
+				'<div class="notice notice-info"><p>%s</p></div>',
+				wp_kses_post( __( 'WP-Cron is disabled in wp-config.php (DISABLE_WP_CRON): make sure a system cron job calls <code>wp-cron.php</code>, otherwise tasks will not run.', 'ai-auto-poster' ) )
+			);
+		}
+		if ( '' === GAP_Plugin::settings()['api_key'] ) {
+			printf(
+				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+				esc_html__( 'No API key is set.', 'ai-auto-poster' ),
+				esc_url( admin_url( 'admin.php?page=gap-settings' ) ),
+				esc_html__( 'Settings', 'ai-auto-poster' )
+			);
+		}
+	}
+
+	private static function images_note() {
+		$problem = GAP_Plugin::images_problem();
+		if ( '' !== $problem ) {
+			printf(
+				'<p class="description gap-err">%s %s <a href="%s">%s</a></p>',
+				esc_html( $problem ),
+				esc_html__( 'Posts will be created without an image. The image service is chosen in the', 'ai-auto-poster' ),
+				esc_url( admin_url( 'admin.php?page=gap-settings' ) ),
+				esc_html__( 'settings', 'ai-auto-poster' )
+			);
+		}
+	}
+
+	private static function fmt_gmt( $gmt ) {
+		return $gmt ? esc_html( get_date_from_gmt( $gmt, 'd.m.Y H:i' ) ) : '—';
+	}
+
+	private static function languages_text( $csv ) {
+		if ( ! GAP_Generator::polylang_active() ) {
+			return '—';
+		}
+		return '' === trim( (string) $csv ) ? esc_html__( 'all', 'ai-auto-poster' ) : esc_html( $csv );
+	}
+
+	private static function language_checkboxes( $name, array $checked ) {
+		$langs = GAP_Generator::languages();
+		if ( ! $langs ) {
+			echo '<p class="description">' . esc_html__( 'Polylang is not active: posts are created in one language (set by the prompt).', 'ai-auto-poster' ) . '</p>';
+			return;
+		}
+		$default = pll_default_language();
+		foreach ( $langs as $slug => $l ) {
+			printf(
+				'<label class="gap-lang"><input type="checkbox" name="%s[]" value="%s" %s> %s%s</label> ',
+				esc_attr( $name ),
+				esc_attr( $slug ),
+				checked( in_array( $slug, $checked, true ), true, false ),
+				esc_html( $l['name'] ),
+				$slug === $default ? ' <em>' . esc_html__( '(main)', 'ai-auto-poster' ) . '</em>' : ''
+			);
+		}
+		echo '<p class="description">' . esc_html__( 'The article is written in the main language (the Polylang default language if selected, otherwise the first selected one) and translated into the rest. The posts are linked as translations.', 'ai-auto-poster' ) . '</p>';
+	}
+
+	private static function category_dropdown( array $args ) {
+		$args = array_merge(
+			array(
+				'hide_empty'        => 0,
+				'hierarchical'      => 1,
+				'show_option_none'  => __( '— No category —', 'ai-auto-poster' ),
+				'option_none_value' => 0,
+			),
+			$args
+		);
+		if ( GAP_Generator::polylang_active() ) {
+			$args['lang'] = pll_default_language();
+		}
+		wp_dropdown_categories( $args );
+	}
+
+	/* =========================================================
+	 * Tasks
+	 * ======================================================= */
+
+	public static function page_tasks() {
+		$action = sanitize_key( $_GET['action'] ?? '' ); // phpcs:ignore
+		if ( in_array( $action, array( 'new', 'edit' ), true ) ) {
+			self::page_task_form( 'edit' === $action ? (int) ( $_GET['id'] ?? 0 ) : 0 ); // phpcs:ignore
+			return;
+		}
+
+		GAP_Scheduler::heal();
+		$tasks = GAP_DB::get_tasks();
+		$recs  = GAP_Scheduler::recurrence_options();
+		$modes = array(
+			'rotate' => __( 'in turn', 'ai-auto-poster' ),
+			'random' => __( 'random', 'ai-auto-poster' ),
+			'all'    => __( 'all together', 'ai-auto-poster' ),
+		);
+		?>
+		<div class="wrap">
+			<h1 class="wp-heading-inline"><?php esc_html_e( 'Generation tasks', 'ai-auto-poster' ); ?></h1>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-tasks&action=new' ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add task', 'ai-auto-poster' ); ?></a>
+			<hr class="wp-header-end">
+			<?php self::notice(); ?>
+			<?php self::cron_notice(); ?>
+
+			<table class="widefat striped gap-table">
+				<thead><tr>
+					<th><?php esc_html_e( 'Name', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Languages', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Schedule', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Next run', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Last run', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Post', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Actions', 'ai-auto-poster' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php if ( ! $tasks ) : ?>
+					<tr><td colspan="8"><?php esc_html_e( 'No tasks yet.', 'ai-auto-poster' ); ?></td></tr>
+				<?php endif; ?>
+				<?php
+				foreach ( $tasks as $t ) :
+					$next  = GAP_Scheduler::next_run( $t->id );
+					$lines = GAP_Generator::keyword_lines( $t->keywords );
+					$url   = function ( $do ) use ( $t ) {
+						return wp_nonce_url( admin_url( 'admin-post.php?action=gap_task_action&do=' . $do . '&id=' . (int) $t->id ), 'gap_task_action_' . (int) $t->id );
+					};
+					?>
+					<tr class="<?php echo $t->active ? '' : 'gap-inactive'; ?>">
+						<td>
+							<strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-tasks&action=edit&id=' . (int) $t->id ) ); ?>"><?php echo esc_html( $t->name ?: '#' . $t->id ); ?></a></strong>
+							<?php if ( ! $t->active ) : ?>
+								<br><span class="gap-badge"><?php esc_html_e( 'disabled', 'ai-auto-poster' ); ?></span>
+							<?php endif; ?>
+						</td>
+						<td>
+							<?php
+							/* translators: 1: number of keyword lines, 2: keyword mode, e.g. "in turn". */
+							echo esc_html( sprintf( __( '%1$d lines · %2$s', 'ai-auto-poster' ), count( $lines ), $modes[ $t->keyword_mode ] ?? $t->keyword_mode ) );
+							?>
+							<?php if ( $lines ) : ?>
+								<br><small>
+								<?php
+								/* translators: %s: keywords of the next run. */
+								echo esc_html( sprintf( __( 'next: %s', 'ai-auto-poster' ), GAP_Generator::pick_keywords( $t ) ) );
+								?>
+								</small>
+							<?php endif; ?>
+						</td>
+						<td><?php echo self::languages_text( $t->languages ); // phpcs:ignore ?></td>
+						<td><?php echo esc_html( $recs[ $t->recurrence ] ?? $t->recurrence ); ?></td>
+						<td><?php echo $next ? esc_html( wp_date( 'd.m.Y H:i', $next ) ) : '—'; ?></td>
+						<td>
+							<?php echo self::fmt_gmt( $t->last_run ); // phpcs:ignore ?>
+							<?php if ( $t->last_status ) : ?>
+								<br><span class="gap-status gap-status-<?php echo esc_attr( $t->last_status ); ?>"><?php echo esc_html( $t->last_status ); ?></span>
+								<small title="<?php echo esc_attr( $t->last_message ); ?>"><?php echo esc_html( wp_trim_words( (string) $t->last_message, 12 ) ); ?></small>
+							<?php endif; ?>
+						</td>
+						<td>
+							<?php echo 'publish' === $t->post_status ? esc_html__( 'Publish', 'ai-auto-poster' ) : esc_html__( 'Draft', 'ai-auto-poster' ); ?>
+							<br><small>
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: 1: "with image" / "without image", 2: target length in characters. */
+									__( '%1$s · %2$d chars', 'ai-auto-poster' ),
+									$t->generate_image ? __( 'with image', 'ai-auto-poster' ) : __( 'without image', 'ai-auto-poster' ),
+									(int) $t->char_count
+								)
+							);
+							?>
+							</small>
+						</td>
+						<td class="gap-actions">
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-tasks&action=edit&id=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Edit', 'ai-auto-poster' ); ?></a> |
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-test&task=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Test', 'ai-auto-poster' ); ?></a> |
+							<a href="<?php echo esc_url( $url( 'run' ) ); ?>"><?php esc_html_e( 'Run now', 'ai-auto-poster' ); ?></a> |
+							<a href="<?php echo esc_url( $url( 'toggle' ) ); ?>"><?php echo $t->active ? esc_html__( 'Disable', 'ai-auto-poster' ) : esc_html__( 'Enable', 'ai-auto-poster' ); ?></a> |
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-logs&task=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Log', 'ai-auto-poster' ); ?></a> |
+							<a class="gap-delete" href="<?php echo esc_url( $url( 'delete' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete the task?', 'ai-auto-poster' ) ); ?>');"><?php esc_html_e( 'Delete', 'ai-auto-poster' ); ?></a>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<p class="description">
+				<?php esc_html_e( 'Tasks run via WP-Cron, which is triggered by site visits. For an exact schedule, set up a system cron job for', 'ai-auto-poster' ); ?>
+				<code><?php echo esc_html( site_url( 'wp-cron.php' ) ); ?></code>.
+			</p>
+		</div>
+		<?php
+	}
+
+	private static function page_task_form( $id ) {
+		$task = $id ? GAP_DB::get_task( $id ) : null;
+		if ( $id && ! $task ) {
+			echo '<div class="wrap"><p>' . esc_html__( 'Task not found.', 'ai-auto-poster' ) . '</p></div>';
+			return;
+		}
+		$t = $task ?: (object) array(
+			'id'             => 0,
+			'name'           => '',
+			'keywords'       => '',
+			'keyword_mode'   => 'rotate',
+			'prompt'         => '',
+			'char_count'     => 3000,
+			'post_status'    => 'draft',
+			'generate_image' => 1,
+			'category_id'    => (int) get_option( 'default_category' ),
+			'author_id'      => get_current_user_id(),
+			'languages'      => '',
+			'recurrence'     => 'daily',
+			'start_at'       => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS ),
+			'active'         => 1,
+		);
+		$checked_langs = GAP_Generator::resolve_languages( $t->languages );
+		$keyword_modes = array(
+			'rotate' => __( 'In turn (line by line)', 'ai-auto-poster' ),
+			'random' => __( 'Random line', 'ai-auto-poster' ),
+			'all'    => __( 'All lines together', 'ai-auto-poster' ),
+		);
+		?>
+		<div class="wrap">
+			<h1><?php echo $t->id ? esc_html__( 'Edit task', 'ai-auto-poster' ) : esc_html__( 'New task', 'ai-auto-poster' ); ?></h1>
+			<?php self::notice(); ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="gap_save_task">
+				<input type="hidden" name="id" value="<?php echo (int) $t->id; ?>">
+				<?php wp_nonce_field( 'gap_save_task' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th><label for="gap-name"><?php esc_html_e( 'Name', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="text" id="gap-name" name="name" class="regular-text" value="<?php echo esc_attr( $t->name ); ?>" required></td>
+					</tr>
+					<tr>
+						<th><label for="gap-keywords"><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<textarea id="gap-keywords" name="keywords" rows="8" class="large-text code" required><?php echo esc_textarea( $t->keywords ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'One line is one topic (several words separated by commas are fine). Each run takes a line according to the chosen mode.', 'ai-auto-poster' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Keyword mode', 'ai-auto-poster' ); ?></th>
+						<td>
+							<select name="keyword_mode">
+								<?php foreach ( $keyword_modes as $k => $label ) : ?>
+									<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $t->keyword_mode, $k ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-prompt"><?php esc_html_e( 'Task prompt', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<textarea id="gap-prompt" name="prompt" rows="8" class="large-text" placeholder="<?php echo esc_attr( GAP_Plugin::settings()['master_prompt'] ); ?>"><?php echo esc_textarea( (string) $t->prompt ); ?></textarea>
+							<p class="description"><?php echo wp_kses_post( __( 'Leave empty to use the master prompt from the settings. Placeholders: <code>{keywords}</code>, <code>{chars}</code>, <code>{site_name}</code>, <code>{language}</code>.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-chars"><?php esc_html_e( 'Number of characters', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="number" id="gap-chars" name="char_count" min="<?php echo (int) self::MIN_CHARS; ?>" max="<?php echo (int) self::MAX_CHARS; ?>" step="100" value="<?php echo (int) $t->char_count; ?>">
+							<p class="description"><?php esc_html_e( 'Approximate text length including spaces. The article always ends logically: if the model overshoots a lot, extra sections are removed while the conclusion is kept.', 'ai-auto-poster' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Languages', 'ai-auto-poster' ); ?></th>
+						<td><?php self::language_checkboxes( 'languages', $checked_langs ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Post status', 'ai-auto-poster' ); ?></th>
+						<td>
+							<label><input type="radio" name="post_status" value="publish" <?php checked( $t->post_status, 'publish' ); ?>> <?php esc_html_e( 'Publish automatically', 'ai-auto-poster' ); ?></label><br>
+							<label><input type="radio" name="post_status" value="draft" <?php checked( $t->post_status, 'draft' ); ?>> <?php esc_html_e( 'Save as draft', 'ai-auto-poster' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Image', 'ai-auto-poster' ); ?></th>
+						<td><label><input type="checkbox" name="generate_image" value="1" <?php checked( (int) $t->generate_image, 1 ); ?>> <?php esc_html_e( 'Generate an image and set it as the featured image', 'ai-auto-poster' ); ?></label><?php self::images_note(); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Category', 'ai-auto-poster' ); ?></th>
+						<td>
+							<?php
+							self::category_dropdown(
+								array(
+									'name'     => 'category_id',
+									'selected' => (int) $t->category_id,
+								)
+							);
+							?>
+							<p class="description"><?php esc_html_e( 'Other languages use the Polylang translation of the category.', 'ai-auto-poster' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Author', 'ai-auto-poster' ); ?></th>
+						<td>
+							<?php
+							wp_dropdown_users(
+								array(
+									'name'       => 'author_id',
+									'selected'   => (int) $t->author_id,
+									'capability' => array( 'edit_posts' ),
+								)
+							);
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Schedule', 'ai-auto-poster' ); ?></th>
+						<td>
+							<select name="recurrence">
+								<?php foreach ( GAP_Scheduler::recurrence_options() as $k => $label ) : ?>
+									<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $t->recurrence, $k ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-start"><?php esc_html_e( 'First run', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="datetime-local" id="gap-start" name="start_at" value="<?php echo $t->start_at ? esc_attr( get_date_from_gmt( $t->start_at, 'Y-m-d\TH:i' ) ) : ''; ?>">
+							<p class="description">
+							<?php
+							/* translators: %s: site time zone. */
+							echo esc_html( sprintf( __( 'Site time (%s). For recurring tasks it sets the time of day of the runs.', 'ai-auto-poster' ), wp_timezone_string() ) );
+							?>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Active', 'ai-auto-poster' ); ?></th>
+						<td><label><input type="checkbox" name="active" value="1" <?php checked( (int) $t->active, 1 ); ?>> <?php esc_html_e( 'Run on schedule', 'ai-auto-poster' ); ?></label></td>
+					</tr>
+				</table>
+				<?php submit_button( $t->id ? __( 'Save', 'ai-auto-poster' ) : __( 'Create task', 'ai-auto-poster' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function handle_save_task() {
+		self::guard( 'gap_save_task' );
+		$p  = wp_unslash( $_POST ); // phpcs:ignore
+		$id = (int) ( $p['id'] ?? 0 );
+
+		$all_langs = array_keys( GAP_Generator::languages() );
+		$langs     = array_values( array_intersect( $all_langs, array_map( 'sanitize_key', (array) ( $p['languages'] ?? array() ) ) ) );
+		// All checked is stored as "all", so languages added to Polylang later are picked up too.
+		$langs_csv = ( ! $langs || count( $langs ) === count( $all_langs ) ) ? '' : implode( ',', $langs );
+
+		$recs     = GAP_Scheduler::recurrence_options();
+		$start    = trim( (string) ( $p['start_at'] ?? '' ) );
+		$start_at = $start ? get_gmt_from_date( str_replace( 'T', ' ', $start ) . ':00' ) : null;
+
+		$data = array(
+			'name'           => sanitize_text_field( $p['name'] ?? '' ),
+			'keywords'       => sanitize_textarea_field( $p['keywords'] ?? '' ),
+			'keyword_mode'   => in_array( $p['keyword_mode'] ?? '', array( 'rotate', 'random', 'all' ), true ) ? $p['keyword_mode'] : 'rotate',
+			'prompt'         => sanitize_textarea_field( $p['prompt'] ?? '' ),
+			'char_count'     => min( self::MAX_CHARS, max( self::MIN_CHARS, (int) ( $p['char_count'] ?? 3000 ) ) ),
+			'post_status'    => 'publish' === ( $p['post_status'] ?? '' ) ? 'publish' : 'draft',
+			'generate_image' => empty( $p['generate_image'] ) ? 0 : 1,
+			'category_id'    => max( 0, (int) ( $p['category_id'] ?? 0 ) ),
+			'author_id'      => (int) ( $p['author_id'] ?? 0 ),
+			'languages'      => $langs_csv,
+			'recurrence'     => isset( $recs[ $p['recurrence'] ?? '' ] ) ? $p['recurrence'] : 'daily',
+			'start_at'       => $start_at,
+			'active'         => empty( $p['active'] ) ? 0 : 1,
+		);
+
+		$id = GAP_DB::save_task( $data, $id );
+		if ( ! $id ) {
+			self::redirect( 'gap-tasks', __( 'Could not save the task.', 'ai-auto-poster' ), array( 'gap_err' => 1 ) );
+		}
+		GAP_Scheduler::schedule_task( GAP_DB::get_task( $id ) );
+		self::redirect( 'gap-tasks', __( 'Task saved.', 'ai-auto-poster' ) );
+	}
+
+	public static function handle_task_action() {
+		$id = (int) ( $_GET['id'] ?? 0 ); // phpcs:ignore
+		self::guard( 'gap_task_action_' . $id );
+		$task = GAP_DB::get_task( $id );
+		if ( ! $task ) {
+			self::redirect( 'gap-tasks', __( 'Task not found.', 'ai-auto-poster' ), array( 'gap_err' => 1 ) );
+		}
+
+		switch ( sanitize_key( $_GET['do'] ?? '' ) ) { // phpcs:ignore
+			case 'delete':
+				GAP_Scheduler::unschedule( $id );
+				GAP_DB::delete_task( $id );
+				self::redirect( 'gap-tasks', __( 'Task deleted.', 'ai-auto-poster' ) );
+				break;
+			case 'toggle':
+				GAP_DB::update_task( $id, array( 'active' => $task->active ? 0 : 1 ) );
+				GAP_Scheduler::schedule_task( GAP_DB::get_task( $id ) );
+				self::redirect( 'gap-tasks', $task->active ? __( 'Task disabled.', 'ai-auto-poster' ) : __( 'Task enabled.', 'ai-auto-poster' ) );
+				break;
+			case 'run':
+				GAP_Scheduler::queue_now( $id );
+				self::redirect( 'gap-tasks', __( 'The task is queued to run. The result will appear in the log in 1–5 minutes.', 'ai-auto-poster' ) );
+				break;
+		}
+		self::redirect( 'gap-tasks' );
+	}
+
+	/* =========================================================
+	 * Translate into missing languages (Posts screen)
+	 * ======================================================= */
+
+	public static function row_action_translate( $actions, $post ) {
+		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) ) {
+			return $actions;
+		}
+		if ( GAP_Scheduler::translation_queued( $post->ID ) ) {
+			$actions['gap_translate'] = '<span class="gap-queued">' . esc_html__( 'Translation queued…', 'ai-auto-poster' ) . '</span>';
+			return $actions;
+		}
+		$missing = GAP_Generator::missing_languages( $post->ID );
+		if ( $missing ) {
+			$url = wp_nonce_url( admin_url( 'admin-post.php?action=gap_translate&post=' . (int) $post->ID ), 'gap_translate_' . (int) $post->ID );
+			/* translators: %s: comma-separated language codes, e.g. "ru, en". */
+			$label                    = sprintf( __( 'Translate into missing languages (%s)', 'ai-auto-poster' ), implode( ', ', $missing ) );
+			$actions['gap_translate'] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( $label ) );
+		}
+		return $actions;
+	}
+
+	public static function bulk_action_register( $actions ) {
+		if ( current_user_can( self::CAP ) && GAP_Generator::polylang_active() ) {
+			$actions['gap_translate_missing'] = __( 'Translate into missing languages (AI Auto Poster)', 'ai-auto-poster' );
+		}
+		return $actions;
+	}
+
+	public static function bulk_action_handle( $redirect, $action, $post_ids ) {
+		if ( 'gap_translate_missing' !== $action || ! current_user_can( self::CAP ) ) {
+			return $redirect;
+		}
+		$queued  = 0;
+		$skipped = 0;
+		foreach ( array_map( 'intval', (array) $post_ids ) as $id ) {
+			if ( 'post' === get_post_type( $id ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id ) ) {
+				++$queued;
+			} else {
+				++$skipped;
+			}
+		}
+		if ( $queued ) {
+			spawn_cron();
+		}
+		return add_query_arg(
+			array(
+				'gap_tr_queued'  => $queued,
+				'gap_tr_skipped' => $skipped,
+			),
+			$redirect
+		);
+	}
+
+	public static function handle_translate() {
+		$id = (int) ( $_GET['post'] ?? 0 ); // phpcs:ignore
+		self::guard( 'gap_translate_' . $id );
+		$queued = 'post' === get_post_type( $id ) && GAP_Generator::missing_languages( $id ) && GAP_Scheduler::queue_translation( $id );
+		if ( $queued ) {
+			spawn_cron();
+		}
+		$back = wp_get_referer() ?: admin_url( 'edit.php' );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'gap_tr_queued'  => $queued ? 1 : 0,
+					'gap_tr_skipped' => $queued ? 0 : 1,
+				),
+				remove_query_arg( array( 'gap_tr_queued', 'gap_tr_skipped' ), $back )
+			)
+		);
+		exit;
+	}
+
+	public static function translate_notice() {
+		if ( ! isset( $_GET['gap_tr_queued'] ) ) { // phpcs:ignore
+			return;
+		}
+		$queued  = (int) $_GET['gap_tr_queued']; // phpcs:ignore
+		$skipped = (int) ( $_GET['gap_tr_skipped'] ?? 0 ); // phpcs:ignore
+		if ( $queued ) {
+			printf(
+				'<div class="notice notice-success is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
+				/* translators: %d: number of posts queued for translation. */
+				esc_html( sprintf( _n( '%d post queued for translation. Translations will appear in a few minutes; see the AI Auto Poster log for the result.', '%d posts queued for translation. Translations will appear in a few minutes; see the AI Auto Poster log for the result.', $queued, 'ai-auto-poster' ), $queued ) ),
+				esc_url( admin_url( 'admin.php?page=gap-logs' ) ),
+				esc_html__( 'Log', 'ai-auto-poster' )
+			);
+		}
+		if ( $skipped ) {
+			printf(
+				'<div class="notice notice-warning is-dismissible"><p>%s</p></div>',
+				/* translators: %d: number of skipped posts. */
+				esc_html( sprintf( _n( '%d post skipped: it already has all languages, has no Polylang language, or is already queued.', '%d posts skipped: they already have all languages, have no Polylang language, or are already queued.', $skipped, 'ai-auto-poster' ), $skipped ) )
+			);
+		}
+	}
+
+	/* =========================================================
+	 * Test generation
+	 * ======================================================= */
+
+	public static function page_test() {
+		$s       = GAP_Plugin::settings();
+		$task_id = (int) ( $_GET['task'] ?? 0 ); // phpcs:ignore
+		$tasks   = GAP_DB::get_tasks();
+		?>
+		<div class="wrap gap-test">
+			<h1><?php esc_html_e( 'Test generation', 'ai-auto-poster' ); ?></h1>
+			<?php self::cron_notice(); ?>
+			<p><?php esc_html_e( 'Generates an article (with translations and an image) without saving it. The result can be saved as drafts.', 'ai-auto-poster' ); ?></p>
+
+			<form id="gap-test-form">
+				<table class="form-table" role="presentation">
+					<tr>
+						<th><?php esc_html_e( 'Use task settings', 'ai-auto-poster' ); ?></th>
+						<td>
+							<select id="gap-test-task">
+								<option value=""><?php esc_html_e( '— None —', 'ai-auto-poster' ); ?></option>
+								<?php foreach ( $tasks as $t ) : ?>
+									<option value="<?php echo (int) $t->id; ?>" <?php selected( $task_id, (int) $t->id ); ?>><?php echo esc_html( $t->name ?: '#' . $t->id ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-test-prompt"><?php esc_html_e( 'Prompt', 'ai-auto-poster' ); ?></label></th>
+						<td><textarea id="gap-test-prompt" name="prompt" rows="8" class="large-text"><?php echo esc_textarea( $s['master_prompt'] ); ?></textarea></td>
+					</tr>
+					<tr>
+						<th><label for="gap-test-keywords"><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="text" id="gap-test-keywords" name="keywords" class="large-text" required></td>
+					</tr>
+					<tr>
+						<th><label for="gap-test-chars"><?php esc_html_e( 'Number of characters', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="number" id="gap-test-chars" name="chars" min="<?php echo (int) self::MIN_CHARS; ?>" max="<?php echo (int) self::MAX_CHARS; ?>" step="100" value="3000"></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Languages', 'ai-auto-poster' ); ?></th>
+						<td><?php self::language_checkboxes( 'languages', GAP_Generator::resolve_languages( '' ) ); ?></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Image', 'ai-auto-poster' ); ?></th>
+						<td><label><input type="checkbox" id="gap-test-image" name="image" value="1" <?php echo GAP_Plugin::images_supported() ? 'checked' : 'disabled'; ?>> <?php esc_html_e( 'Generate an image', 'ai-auto-poster' ); ?></label><?php self::images_note(); ?></td>
+					</tr>
+				</table>
+				<p>
+					<button type="submit" class="button button-primary" id="gap-test-run"><?php esc_html_e( 'Generate', 'ai-auto-poster' ); ?></button>
+					<span class="spinner" id="gap-test-spinner"></span>
+				</p>
+			</form>
+
+			<ol id="gap-test-progress" class="gap-progress"></ol>
+
+			<div id="gap-test-result" hidden>
+				<div id="gap-test-image-box" class="gap-image-box" hidden></div>
+				<h2 class="nav-tab-wrapper" id="gap-test-tabs"></h2>
+				<div id="gap-test-articles"></div>
+
+				<h2><?php esc_html_e( 'Save', 'ai-auto-poster' ); ?></h2>
+				<p>
+					<?php esc_html_e( 'Category:', 'ai-auto-poster' ); ?>
+					<?php
+					self::category_dropdown(
+						array(
+							'name'     => 'gap_test_category',
+							'id'       => 'gap-test-category',
+							'selected' => (int) get_option( 'default_category' ),
+						)
+					);
+					?>
+					<button type="button" class="button button-secondary" id="gap-test-save"><?php esc_html_e( 'Save as drafts', 'ai-auto-poster' ); ?></button>
+					<span class="spinner" id="gap-test-save-spinner"></span>
+				</p>
+				<div id="gap-test-saved"></div>
+			</div>
+		</div>
+		<?php
+	}
+
+	private static function ajax_guard() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'ai-auto-poster' ) ), 403 );
+		}
+		check_ajax_referer( 'gap_ajax', 'nonce' );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 600 ); // phpcs:ignore
+		}
+	}
+
+	private static function test_key( $token ) {
+		return 'gap_test_' . get_current_user_id() . '_' . preg_replace( '/[^a-z0-9]/', '', (string) $token );
+	}
+
+	private static function test_state() {
+		$token = sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) ); // phpcs:ignore
+		$state = $token ? get_transient( self::test_key( $token ) ) : false;
+		if ( ! is_array( $state ) ) {
+			wp_send_json_error( array( 'message' => __( 'The test result has expired. Generate it again.', 'ai-auto-poster' ) ) );
+		}
+		return array( $token, $state );
+	}
+
+	private static function article_payload( array $a, $lang ) {
+		return array(
+			'lang'             => $lang,
+			'title'            => $a['title'],
+			'content'          => $a['content'],
+			'excerpt'          => $a['excerpt'],
+			'meta_description' => $a['meta_description'],
+			'focus_keyword'    => $a['focus_keyword'],
+			'tags'             => $a['tags'],
+			'image_prompt'     => $a['image_prompt'],
+			'length'           => GAP_Generator::text_length( $a['content'] ),
+			'usage'            => $a['usage'] ?? array(),
+		);
+	}
+
+	public static function ajax_test_text() {
+		self::ajax_guard();
+		$p        = wp_unslash( $_POST ); // phpcs:ignore
+		$keywords = sanitize_text_field( $p['keywords'] ?? '' );
+		if ( '' === $keywords ) {
+			wp_send_json_error( array( 'message' => __( 'Enter keywords.', 'ai-auto-poster' ) ) );
+		}
+		$chars = min( self::MAX_CHARS, max( self::MIN_CHARS, (int) ( $p['chars'] ?? 3000 ) ) );
+		$langs = GAP_Generator::resolve_languages( implode( ',', array_map( 'sanitize_key', (array) ( $p['languages'] ?? array() ) ) ) );
+		$image = ! empty( $p['image'] ) && GAP_Plugin::images_supported();
+		$start = microtime( true );
+
+		$article = GAP_Generator::generate_article(
+			array(
+				'prompt'   => sanitize_textarea_field( $p['prompt'] ?? '' ),
+				'keywords' => $keywords,
+				'chars'    => $chars,
+				'language' => $langs[0],
+				'image'    => $image,
+			)
+		);
+		if ( is_wp_error( $article ) ) {
+			wp_send_json_error( array( 'message' => $article->get_error_message() ) );
+		}
+
+		$token = strtolower( wp_generate_password( 20, false ) );
+		set_transient(
+			self::test_key( $token ),
+			array(
+				'keywords' => $keywords,
+				'langs'    => $langs,
+				'articles' => array( $langs[0] => $article ),
+				'image'    => null,
+			),
+			self::TEST_TTL
+		);
+
+		wp_send_json_success(
+			array(
+				'token'   => $token,
+				'primary' => $langs[0],
+				'pending' => array_slice( $langs, 1 ),
+				'image'   => $image,
+				'target'  => $chars,
+				'seconds' => round( microtime( true ) - $start, 1 ),
+				'article' => self::article_payload( $article, $langs[0] ),
+			)
+		);
+	}
+
+	public static function ajax_test_translate() {
+		self::ajax_guard();
+		list( $token, $state ) = self::test_state();
+		$lang = sanitize_key( wp_unslash( $_POST['lang'] ?? '' ) ); // phpcs:ignore
+		if ( ! in_array( $lang, $state['langs'], true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown language.', 'ai-auto-poster' ) ) );
+		}
+		$start = microtime( true );
+		$t     = GAP_Generator::translate_article( reset( $state['articles'] ), $lang );
+		if ( is_wp_error( $t ) ) {
+			wp_send_json_error( array( 'message' => $t->get_error_message() ) );
+		}
+		// Re-read: translations for different languages may finish in any order.
+		$state                      = get_transient( self::test_key( $token ) ) ?: $state;
+		$state['articles'][ $lang ] = $t;
+		set_transient( self::test_key( $token ), $state, self::TEST_TTL );
+		wp_send_json_success(
+			array(
+				'seconds' => round( microtime( true ) - $start, 1 ),
+				'article' => self::article_payload( $t, $lang ),
+			)
+		);
+	}
+
+	public static function ajax_test_image() {
+		self::ajax_guard();
+		list( $token, $state ) = self::test_state();
+		$primary = reset( $state['articles'] );
+		$start   = microtime( true );
+		$img     = GAP_Generator::generate_image( $primary['image_prompt'] ?: $primary['title'] );
+		if ( is_wp_error( $img ) ) {
+			wp_send_json_error( array( 'message' => $img->get_error_message() ) );
+		}
+		$state          = get_transient( self::test_key( $token ) ) ?: $state;
+		$state['image'] = $img;
+		set_transient( self::test_key( $token ), $state, self::TEST_TTL );
+		wp_send_json_success(
+			array(
+				'seconds' => round( microtime( true ) - $start, 1 ),
+				'src'     => $img['b64'] ? 'data:image/jpeg;base64,' . $img['b64'] : $img['url'],
+				'prompt'  => $primary['image_prompt'],
+			)
+		);
+	}
+
+	public static function ajax_test_save() {
+		self::ajax_guard();
+		list( $token, $state ) = self::test_state();
+
+		// Keep the language order: primary first, then the rest as configured.
+		$articles = array();
+		foreach ( $state['langs'] as $lang ) {
+			if ( isset( $state['articles'][ $lang ] ) ) {
+				$articles[ $lang ] = $state['articles'][ $lang ];
+			}
+		}
+		$result = GAP_Generator::publish_set(
+			$articles,
+			array(
+				'status'   => 'draft',
+				'author'   => get_current_user_id(),
+				'category' => (int) ( $_POST['category'] ?? 0 ), // phpcs:ignore
+				'task_id'  => 0,
+				'keywords' => $state['keywords'],
+			),
+			$state['image']
+		);
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		delete_transient( self::test_key( $token ) );
+
+		$links = array();
+		foreach ( $result['posts'] as $lang => $post_id ) {
+			$links[] = array(
+				'lang'  => $lang,
+				'title' => get_the_title( $post_id ),
+				'edit'  => get_edit_post_link( $post_id, 'raw' ),
+			);
+		}
+		wp_send_json_success(
+			array(
+				'links'    => $links,
+				'warnings' => $result['warnings'],
+			)
+		);
+	}
+
+	/* =========================================================
+	 * Logs
+	 * ======================================================= */
+
+	public static function page_logs() {
+		$task_id = (int) ( $_GET['task'] ?? 0 ); // phpcs:ignore
+		$logs    = GAP_DB::get_logs( 300, $task_id );
+		$names   = array();
+		foreach ( GAP_DB::get_tasks() as $t ) {
+			$names[ $t->id ] = $t->name ?: '#' . $t->id;
+		}
+		?>
+		<div class="wrap">
+			<h1 class="wp-heading-inline"><?php esc_html_e( 'Log', 'ai-auto-poster' ); ?></h1>
+			<?php if ( $task_id ) : ?>
+				<a class="page-title-action" href="<?php echo esc_url( admin_url( 'admin.php?page=gap-logs' ) ); ?>"><?php esc_html_e( 'All tasks', 'ai-auto-poster' ); ?></a>
+			<?php endif; ?>
+			<hr class="wp-header-end">
+			<?php self::notice(); ?>
+			<table class="widefat striped gap-table">
+				<thead><tr>
+					<th style="width:130px"><?php esc_html_e( 'Time', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Task', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Level', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Message', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Post', 'ai-auto-poster' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php if ( ! $logs ) : ?>
+					<tr><td colspan="6"><?php esc_html_e( 'No entries.', 'ai-auto-poster' ); ?></td></tr>
+				<?php endif; ?>
+				<?php foreach ( $logs as $l ) : ?>
+					<tr>
+						<td><?php echo self::fmt_gmt( $l->created_at ); // phpcs:ignore ?></td>
+						<td><?php echo esc_html( $names[ $l->task_id ] ?? ( $l->task_id ? '#' . $l->task_id : __( 'test', 'ai-auto-poster' ) ) ); ?></td>
+						<td><span class="gap-status gap-status-<?php echo esc_attr( $l->level ); ?>"><?php echo esc_html( $l->level ); ?></span></td>
+						<td><?php echo esc_html( (string) $l->keywords ); ?></td>
+						<td><?php echo esc_html( (string) $l->message ); ?></td>
+						<td>
+							<?php if ( $l->post_id && get_post( $l->post_id ) ) : ?>
+								<a href="<?php echo esc_url( get_edit_post_link( $l->post_id ) ); ?>">#<?php echo (int) $l->post_id; ?></a>
+							<?php else : ?>
+								—
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:12px">
+				<input type="hidden" name="action" value="gap_clear_logs">
+				<?php wp_nonce_field( 'gap_clear_logs' ); ?>
+				<button class="button" onclick="return confirm('<?php echo esc_js( __( 'Clear the log?', 'ai-auto-poster' ) ); ?>');"><?php esc_html_e( 'Clear log', 'ai-auto-poster' ); ?></button>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function handle_clear_logs() {
+		self::guard( 'gap_clear_logs' );
+		GAP_DB::clear_logs();
+		self::redirect( 'gap-logs', __( 'Log cleared.', 'ai-auto-poster' ) );
+	}
+
+	/* =========================================================
+	 * Settings
+	 * ======================================================= */
+
+	public static function page_settings() {
+		$s         = GAP_Plugin::settings();
+		$providers = GAP_Plugin::providers();
+		$key_const = defined( 'GAP_API_KEY' ) && GAP_API_KEY;
+		$saved     = __( '•••••••• (saved)', 'ai-auto-poster' );
+		$qualities = array(
+			'low'    => __( 'Quality: low (cheapest)', 'ai-auto-poster' ),
+			'medium' => __( 'Quality: medium', 'ai-auto-poster' ),
+			'high'   => __( 'Quality: high', 'ai-auto-poster' ),
+		);
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'AI Auto Poster settings', 'ai-auto-poster' ); ?></h1>
+			<?php self::notice(); ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="gap_save_settings">
+				<?php wp_nonce_field( 'gap_save_settings' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th><label for="gap-provider"><?php esc_html_e( 'Provider', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<select id="gap-provider" name="provider">
+								<?php foreach ( $providers as $id => $p ) : ?>
+									<option value="<?php echo esc_attr( $id ); ?>" <?php selected( $s['provider'], $id ); ?>><?php echo esc_html( $p['title'] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php echo wp_kses_post( __( 'Detected automatically from the key: <code>gsk_…</code> is Groq, <code>xai-…</code> is xAI Grok. The image service is configured separately below.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-key"><?php esc_html_e( 'API key', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<?php if ( $key_const ) : ?>
+								<p><?php echo wp_kses_post( __( 'The key is set by the <code>GAP_API_KEY</code> constant in wp-config.php.', 'ai-auto-poster' ) ); ?></p>
+							<?php else : ?>
+								<input type="password" id="gap-key" name="api_key" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( $s['api_key'] ? $saved : __( 'gsk_… or xai-…', 'ai-auto-poster' ) ); ?>">
+								<p class="description"><?php echo wp_kses_post( __( 'Leave empty to keep the saved key. It is safer to set it in wp-config.php: <code>define( \'GAP_API_KEY\', \'gsk_...\' );</code>', 'ai-auto-poster' ) ); ?></p>
+							<?php endif; ?>
+							<p>
+								<button type="button" class="button" id="gap-check"><?php esc_html_e( 'Check connection', 'ai-auto-poster' ); ?></button>
+								<span class="spinner" id="gap-check-spinner"></span>
+							</p>
+							<div id="gap-check-result"></div>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="gap-text-model"><?php esc_html_e( 'Text model', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-text-model" name="text_model" class="regular-text" list="gap-models" value="<?php echo esc_attr( $s['text_model'] ); ?>">
+							<p class="description">
+							<?php
+							echo wp_kses_post(
+								sprintf(
+									/* translators: 1: default Groq model, 2: default xAI model. */
+									__( 'Defaults: Groq — <code>%1$s</code>, xAI — <code>%2$s</code>. The list of available models appears after checking the connection.', 'ai-auto-poster' ),
+									esc_html( $providers['groq']['text_model'] ),
+									esc_html( $providers['xai']['text_model'] )
+								)
+							);
+							?>
+							</p>
+						</td>
+					</tr>
+					<datalist id="gap-models"></datalist>
+					<tr><th colspan="2"><h2 class="gap-section"><?php esc_html_e( 'Images', 'ai-auto-poster' ); ?></h2></th></tr>
+					<tr>
+						<th><?php esc_html_e( 'Image service', 'ai-auto-poster' ); ?></th>
+						<td>
+							<?php foreach ( GAP_Plugin::image_providers() as $id => $label ) : ?>
+								<label class="gap-radio"><input type="radio" name="image_provider" value="<?php echo esc_attr( $id ); ?>" <?php checked( $s['image_provider'], $id ); ?>> <?php echo esc_html( $label ); ?></label><br>
+							<?php endforeach; ?>
+							<?php $problem = GAP_Plugin::images_problem(); ?>
+							<?php if ( 'none' !== $s['image_provider'] && '' !== $problem ) : ?>
+								<p class="gap-err"><?php echo esc_html( $problem ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+
+					<tr class="gap-img gap-img-cloudflare">
+						<th><label for="gap-cf-account"><?php esc_html_e( 'Cloudflare Account ID', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-cf-account" name="cf_account" class="regular-text" value="<?php echo esc_attr( $s['cf_account'] ); ?>">
+							<p class="description"><?php echo wp_kses_post( __( 'Free account at <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a> → <em>AI → Workers AI → Use REST API</em>: the Account ID and the «Create a Workers AI API Token» button are there. The free daily Workers AI allowance easily covers a few images a day; above it, requests are rejected without a paid plan.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+					<tr class="gap-img gap-img-cloudflare">
+						<th><label for="gap-cf-token"><?php esc_html_e( 'Cloudflare API token', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'GAP_CF_API_TOKEN' ) && GAP_CF_API_TOKEN ) : ?>
+								<p><?php echo wp_kses_post( __( 'Set by the <code>GAP_CF_API_TOKEN</code> constant in wp-config.php.', 'ai-auto-poster' ) ); ?></p>
+							<?php else : ?>
+								<input type="password" id="gap-cf-token" name="cf_token" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( $s['cf_token'] ? $saved : '' ); ?>">
+								<p class="description"><?php esc_html_e( 'Leave empty to keep the saved token.', 'ai-auto-poster' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr class="gap-img gap-img-cloudflare">
+						<th><label for="gap-cf-model"><?php esc_html_e( 'Cloudflare model', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-cf-model" name="cf_model" class="regular-text code" value="<?php echo esc_attr( $s['cf_model'] ); ?>">
+							<p class="description"><?php echo wp_kses_post( __( 'Default: <code>@cf/black-forest-labs/flux-1-schnell</code>.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+
+					<tr class="gap-img gap-img-openai">
+						<th><label for="gap-openai-key"><?php esc_html_e( 'OpenAI API key', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'GAP_OPENAI_API_KEY' ) && GAP_OPENAI_API_KEY ) : ?>
+								<p><?php echo wp_kses_post( __( 'Set by the <code>GAP_OPENAI_API_KEY</code> constant in wp-config.php.', 'ai-auto-poster' ) ); ?></p>
+							<?php else : ?>
+								<input type="password" id="gap-openai-key" name="openai_key" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( $s['openai_key'] ? $saved : 'sk-…' ); ?>">
+								<p class="description"><?php esc_html_e( 'platform.openai.com → API keys. A topped-up balance is required; OpenAI may require organization verification for GPT Image models.', 'ai-auto-poster' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr class="gap-img gap-img-openai">
+						<th><label for="gap-openai-model"><?php esc_html_e( 'OpenAI model', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-openai-model" name="openai_model" class="regular-text code" value="<?php echo esc_attr( $s['openai_model'] ); ?>">
+							<select name="openai_quality">
+								<?php foreach ( $qualities as $q => $label ) : ?>
+									<option value="<?php echo esc_attr( $q ); ?>" <?php selected( $s['openai_quality'], $q ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php echo wp_kses_post( __( 'E.g. <code>gpt-image-1-mini</code> (cheapest) or a newer GPT Image model. Quality applies to GPT Image models.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+
+					<tr class="gap-img gap-img-xai">
+						<th><label for="gap-image-model"><?php esc_html_e( 'xAI model', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="text" id="gap-image-model" name="image_model" class="regular-text code" value="<?php echo esc_attr( $s['image_model'] ); ?>">
+							<p class="description">
+							<?php
+							echo wp_kses_post(
+								sprintf(
+									/* translators: %s: default xAI image model. */
+									__( 'Works only with an xAI key in the «API key» field above, e.g. <code>%s</code>.', 'ai-auto-poster' ),
+									esc_html( $providers['xai']['image_model'] )
+								)
+							);
+							?>
+							</p>
+						</td>
+					</tr>
+					<tr><th colspan="2"><h2 class="gap-section"><?php esc_html_e( 'Text generation parameters', 'ai-auto-poster' ); ?></h2></th></tr>
+					<tr>
+						<th><label for="gap-temp"><?php esc_html_e( 'Temperature', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="number" id="gap-temp" name="temperature" min="0" max="2" step="0.1" value="<?php echo esc_attr( $s['temperature'] ); ?>"></td>
+					</tr>
+					<tr>
+						<th><label for="gap-timeout"><?php esc_html_e( 'Request timeout, s', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="number" id="gap-timeout" name="timeout" min="30" max="900" value="<?php echo (int) $s['timeout']; ?>"></td>
+					</tr>
+					<tr>
+						<th><label for="gap-master"><?php esc_html_e( 'Master prompt', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<textarea id="gap-master" name="master_prompt" rows="12" class="large-text"><?php echo esc_textarea( $s['master_prompt'] ); ?></textarea>
+							<p class="description"><?php echo wp_kses_post( __( 'Placeholders: <code>{keywords}</code> — the run\'s keywords, <code>{chars}</code> — length, <code>{site_name}</code> — site name, <code>{language}</code> — article language. Without <code>{keywords}</code> the keywords are appended at the end. The plugin sets the reply format, length and language itself, so there is no need to describe them in the prompt.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button(); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function handle_save_settings() {
+		self::guard( 'gap_save_settings' );
+		$p         = wp_unslash( $_POST ); // phpcs:ignore
+		$old       = (array) get_option( GAP_Plugin::OPTION, array() );
+		$def       = GAP_Plugin::defaults();
+		$providers = GAP_Plugin::providers();
+
+		$key      = trim( sanitize_text_field( $p['api_key'] ?? '' ) );
+		$api_key  = '' !== $key ? $key : ( $old['api_key'] ?? '' );
+		$provider = sanitize_key( $p['provider'] ?? '' );
+		$by_key   = GAP_Plugin::provider_for_key( defined( 'GAP_API_KEY' ) && GAP_API_KEY ? GAP_API_KEY : $api_key );
+		if ( $by_key ) {
+			$provider = $by_key;
+		}
+		if ( ! isset( $providers[ $provider ] ) ) {
+			$provider = $def['provider'];
+		}
+
+		$new = array(
+			'provider'      => $provider,
+			'api_key'       => $api_key,
+			'text_model'    => sanitize_text_field( $p['text_model'] ?? '' ),
+			'image_model'   => sanitize_text_field( $p['image_model'] ?? '' ),
+			'temperature'   => min( 2, max( 0, (float) ( $p['temperature'] ?? $def['temperature'] ) ) ),
+			'timeout'       => min( 900, max( 30, (int) ( $p['timeout'] ?? $def['timeout'] ) ) ),
+			'master_prompt' => sanitize_textarea_field( $p['master_prompt'] ?? '' ) ?: $def['master_prompt'],
+		);
+
+		$image_provider        = sanitize_key( $p['image_provider'] ?? '' );
+		$new['image_provider'] = isset( GAP_Plugin::image_providers()[ $image_provider ] ) ? $image_provider : 'none';
+		$new['cf_account']     = sanitize_text_field( $p['cf_account'] ?? '' );
+		$new['cf_model']       = sanitize_text_field( $p['cf_model'] ?? '' ) ?: $def['cf_model'];
+		$new['openai_model']   = sanitize_text_field( $p['openai_model'] ?? '' ) ?: $def['openai_model'];
+		$new['openai_quality'] = in_array( $p['openai_quality'] ?? '', array( 'low', 'medium', 'high' ), true ) ? $p['openai_quality'] : 'low';
+		// Secret fields are rendered empty: an empty submit keeps the stored value.
+		foreach ( array( 'cf_token', 'openai_key' ) as $secret ) {
+			$val            = trim( sanitize_text_field( $p[ $secret ] ?? '' ) );
+			$new[ $secret ] = '' !== $val ? $val : ( $old[ $secret ] ?? '' );
+		}
+		if ( '' === $new['image_model'] ) {
+			$new['image_model'] = $old['image_model'] ?? '';
+		}
+
+		update_option( GAP_Plugin::OPTION, $new, false );
+
+		// Store what settings() resolves to, so the form shows the model actually used.
+		$resolved           = GAP_Plugin::settings();
+		$new['text_model']  = $resolved['text_model'];
+		$new['image_model'] = $resolved['image_model'];
+		update_option( GAP_Plugin::OPTION, $new, false );
+
+		/* translators: %s: provider name, e.g. "Groq". */
+		$msg = sprintf( __( 'Settings saved. Provider: %s.', 'ai-auto-poster' ), $providers[ $provider ]['label'] );
+		if ( $by_key && $by_key !== sanitize_key( $p['provider'] ?? '' ) ) {
+			$msg .= ' ' . __( 'It was detected from the key format.', 'ai-auto-poster' );
+		}
+		self::redirect( 'gap-settings', $msg );
+	}
+
+	public static function ajax_models() {
+		self::ajax_guard();
+		$key = trim( sanitize_text_field( wp_unslash( $_POST['api_key'] ?? '' ) ) ); // phpcs:ignore
+		$res = GAP_Plugin::client( $key, 60 )->models();
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'models' => $res ) );
+	}
+}
