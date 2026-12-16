@@ -34,6 +34,10 @@ class GAP_Admin {
 
 		add_action( 'wp_ajax_gap_models', array( __CLASS__, 'ajax_models' ) );
 		add_action( 'wp_ajax_gap_jobs', array( __CLASS__, 'ajax_jobs' ) );
+		add_action( 'add_meta_boxes_post', array( __CLASS__, 'add_image_box' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'image_box_assets' ) );
+		add_action( 'wp_ajax_gap_post_image', array( __CLASS__, 'ajax_post_image' ) );
+		add_action( 'wp_ajax_gap_post_image_status', array( __CLASS__, 'ajax_post_image_status' ) );
 		add_action( 'wp_ajax_gap_test_text', array( __CLASS__, 'ajax_test_text' ) );
 		add_action( 'wp_ajax_gap_test_translate', array( __CLASS__, 'ajax_test_translate' ) );
 		add_action( 'wp_ajax_gap_test_image', array( __CLASS__, 'ajax_test_image' ) );
@@ -716,6 +720,137 @@ class GAP_Admin {
 			)
 		);
 		exit;
+	}
+
+	/* ---------- Post editor box ---------- */
+
+	/** Sidebar box of the post editor (block and classic), shown while image generation is configured. */
+	public static function add_image_box( $post ) {
+		if ( ! current_user_can( self::CAP ) || ! GAP_Plugin::images_supported() ) {
+			return;
+		}
+		add_meta_box( 'gap-image-box', 'AI Auto Poster', array( __CLASS__, 'render_image_box' ), 'post', 'side', 'low' );
+	}
+
+	public static function render_image_box( $post ) {
+		echo '<style>#gap-post-image .gap-err{color:#d63638}#gap-post-image .spinner{float:none;margin:0 0 0 4px}</style>';
+		echo '<div id="gap-post-image" data-post="' . (int) $post->ID . '">';
+		echo '<p class="gap-post-image-status"></p>';
+		echo '<p><button type="button" class="button gap-post-image-btn" hidden>' . esc_html__( 'Generate image', 'ai-auto-poster' ) . '</button> <span class="spinner"></span></p>';
+		echo '</div>';
+	}
+
+	public static function image_box_assets( $hook ) {
+		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || 'post' !== get_current_screen()->post_type ) {
+			return;
+		}
+		if ( ! current_user_can( self::CAP ) || ! GAP_Plugin::images_supported() ) {
+			return;
+		}
+		$post_id = (int) ( $_GET['post'] ?? 0 ); // phpcs:ignore
+		wp_enqueue_script( 'gap-post-image', GAP_URL . 'assets/post-image.js', array(), GAP_VERSION, true );
+		wp_localize_script(
+			'gap-post-image',
+			'GAP_POST_IMAGE',
+			array(
+				'ajax'   => admin_url( 'admin-ajax.php' ),
+				'nonce'  => wp_create_nonce( 'gap_ajax' ),
+				'status' => $post_id ? self::post_image_status( $post_id ) : array(
+					'state' => 'idle',
+					'text'  => '',
+				),
+				'i18n'   => array(
+					'noImage'  => __( 'The post has no featured image.', 'ai-auto-poster' ),
+					'hasImage' => __( 'The post has a featured image.', 'ai-auto-poster' ),
+					'error'    => __( 'Error: %s', 'ai-auto-poster' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * @return array { state: idle|queued|running|done|failed, text: string, thumb?: int, html?: string }
+	 */
+	private static function post_image_status( $post_id ) {
+		$job = GAP_Jobs::get( 'image', $post_id );
+		if ( $job && ! $job['stale'] ) {
+			return array(
+				'state' => 'running',
+				'text'  => sprintf(
+					/* translators: 1: current step, 2: elapsed time, e.g. "2 mins". */
+					__( '%1$s · running for %2$s', 'ai-auto-poster' ),
+					'' !== $job['stage'] ? $job['stage'] : __( 'Starting', 'ai-auto-poster' ),
+					human_time_diff( $job['started'], time() )
+				),
+			);
+		}
+		$next = wp_next_scheduled( GAP_Scheduler::HOOK_IMAGE, array( (int) $post_id ) );
+		if ( $next ) {
+			return array(
+				'state' => 'queued',
+				'text'  => $next <= time() - 60
+					? __( 'Queued. Waiting for WP-Cron, which starts when the site gets a visit.', 'ai-auto-poster' )
+					/* translators: %s: time, e.g. "14:05". */
+					: sprintf( __( 'Queued, starts at %s.', 'ai-auto-poster' ), wp_date( 'H:i', max( $next, time() ) ) ),
+			);
+		}
+		$thumb = (int) get_post_thumbnail_id( $post_id );
+		if ( $thumb ) {
+			return array(
+				'state' => 'done',
+				'text'  => __( 'The post has a featured image.', 'ai-auto-poster' ),
+				'thumb' => $thumb,
+				'html'  => function_exists( '_wp_post_thumbnail_html' ) ? _wp_post_thumbnail_html( $thumb, $post_id ) : '',
+			);
+		}
+		$last = get_post_meta( $post_id, '_gap_image_last', true );
+		if ( is_array( $last ) && in_array( $last['level'] ?? '', array( 'error', 'warning' ), true ) ) {
+			return array(
+				'state' => 'failed',
+				'text'  => (string) $last['message'],
+			);
+		}
+		return array(
+			'state' => 'idle',
+			'text'  => '',
+		);
+	}
+
+	private static function post_image_guard() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'ai-auto-poster' ) ), 403 );
+		}
+		check_ajax_referer( 'gap_ajax', 'nonce' );
+		$post = get_post( (int) ( $_POST['post'] ?? 0 ) ); // phpcs:ignore
+		if ( ! $post || 'post' !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) {
+			wp_send_json_error( array( 'message' => __( 'Post not found.', 'ai-auto-poster' ) ) );
+		}
+		return $post;
+	}
+
+	public static function ajax_post_image() {
+		$post = self::post_image_guard();
+		if ( 'auto-draft' === $post->post_status ) {
+			wp_send_json_error( array( 'message' => __( 'Save the post first: the image is made from its saved title and text.', 'ai-auto-poster' ) ) );
+		}
+		if ( has_post_thumbnail( $post->ID ) ) {
+			wp_send_json_error( array( 'message' => __( 'The saved post already has a featured image. Remove it and update the post first.', 'ai-auto-poster' ) ) );
+		}
+		$problem = GAP_Plugin::images_problem();
+		if ( '' !== $problem ) {
+			wp_send_json_error( array( 'message' => $problem ) );
+		}
+		delete_post_meta( $post->ID, '_gap_image_last' );
+		delete_post_meta( $post->ID, '_gap_image_attempts' );
+		if ( GAP_Scheduler::queue_image( $post->ID ) ) {
+			spawn_cron();
+		}
+		wp_send_json_success( self::post_image_status( $post->ID ) );
+	}
+
+	public static function ajax_post_image_status() {
+		$post = self::post_image_guard();
+		wp_send_json_success( self::post_image_status( $post->ID ) );
 	}
 
 	public static function image_notice() {

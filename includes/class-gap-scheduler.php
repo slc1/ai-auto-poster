@@ -84,12 +84,12 @@ class GAP_Scheduler {
 				$next = self::retry_image( $post_id );
 				/* translators: 1: post title, 2: error message. */
 				$msg = sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ) . ' ' . self::retry_note( $post_id, $next );
-				GAP_DB::log( $task_id, $next ? 'warning' : 'error', $msg, $post_id );
+				self::image_log( $task_id, $next ? 'warning' : 'error', $msg, $post_id );
 			} elseif ( is_wp_error( $res ) ) {
 				delete_post_meta( $post_id, '_gap_image_attempts' );
-				GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ), $post_id );
+				self::image_log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ), $post_id );
 			} elseif ( ! $res['attachment'] ) {
-				GAP_DB::log( $task_id, 'info', /* translators: %s: post title. */ sprintf( __( 'Image for "%s": the post already has a featured image.', 'ai-auto-poster' ), $title ), $post_id );
+				self::image_log( $task_id, 'info', /* translators: %s: post title. */ sprintf( __( 'Image for "%s": the post already has a featured image.', 'ai-auto-poster' ), $title ), $post_id );
 			} else {
 				delete_post_meta( $post_id, '_gap_image_attempts' );
 				$ids = implode( ', ', array_map( static function ( $id ) { return '#' . $id; }, $res['posts'] ) );
@@ -99,13 +99,27 @@ class GAP_Scheduler {
 					/* translators: %s: list of warnings. */
 					$msg .= '. ' . sprintf( __( 'Warnings: %s', 'ai-auto-poster' ), implode( '; ', $res['warnings'] ) );
 				}
-				GAP_DB::log( $task_id, $res['warnings'] ? 'warning' : 'success', $msg, $post_id );
+				self::image_log( $task_id, $res['warnings'] ? 'warning' : 'success', $msg, $post_id );
 			}
 		} catch ( Throwable $e ) {
-			GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
+			self::image_log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Image for "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );
 		} finally {
 			GAP_Jobs::finish( 'image', $post_id );
 		}
+	}
+
+	/** Logs an image result and keeps it on the post for the editor's AI Auto Poster box. */
+	private static function image_log( $task_id, $level, $message, $post_id ) {
+		GAP_DB::log( $task_id, $level, $message, $post_id );
+		update_post_meta(
+			$post_id,
+			'_gap_image_last',
+			array(
+				'level'   => $level,
+				'message' => $message,
+				'time'    => time(),
+			)
+		);
 	}
 
 	public static function translation_queued( $post_id ) {

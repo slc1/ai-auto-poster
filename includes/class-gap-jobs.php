@@ -76,6 +76,16 @@ class GAP_Jobs {
 		}
 	}
 
+	/** @return array|null The running job, with "stale" added, or null. */
+	public static function get( $type, $id ) {
+		$data = get_option( self::name( $type, $id ) );
+		if ( ! is_array( $data ) ) {
+			return null;
+		}
+		$data['stale'] = time() - (int) $data['updated'] >= self::STALE;
+		return $data;
+	}
+
 	/**
 	 * @return array[] Running jobs: type, id, started, updated, stage, stale.
 	 */
