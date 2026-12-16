@@ -18,7 +18,9 @@ class GAP_Admin {
 		add_action( 'admin_post_gap_clear_logs', array( __CLASS__, 'handle_clear_logs' ) );
 
 		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_translate' ), 10, 2 );
-		add_filter( 'post_row_actions', array( __CLASS__, 'row_action_image' ), 11, 2 );
+		add_filter( 'manage_post_posts_columns', array( __CLASS__, 'add_image_column' ) );
+		add_action( 'manage_post_posts_custom_column', array( __CLASS__, 'render_image_column' ), 10, 2 );
+		add_action( 'admin_head-edit.php', array( __CLASS__, 'image_column_styles' ) );
 		add_filter( 'bulk_actions-edit-post', array( __CLASS__, 'bulk_action_register' ) );
 		add_filter( 'handle_bulk_actions-edit-post', array( __CLASS__, 'bulk_action_handle' ), 10, 3 );
 		add_action( 'admin_post_gap_translate', array( __CLASS__, 'handle_translate' ) );
@@ -674,29 +676,71 @@ class GAP_Admin {
 		return GAP_Scheduler::queue_image( $post_id, 0, $replace );
 	}
 
-	public static function row_action_image( $actions, $post ) {
-		if ( 'post' !== $post->post_type || ! current_user_can( self::CAP ) ) {
-			return $actions;
+	/** "Image" column of the Posts list; WordPress lists it under Screen Options, where it can be hidden. */
+	public static function add_image_column( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			if ( 'title' === $key ) {
+				$out['gap_image'] = __( 'Image', 'ai-auto-poster' );
+			}
+			$out[ $key ] = $label;
 		}
-		if ( GAP_Scheduler::image_queued( $post->ID ) ) {
-			$actions['gap_image'] = '<span class="gap-queued">' . esc_html__( 'Image queued…', 'ai-auto-poster' ) . '</span>';
-			return $actions;
+		if ( ! isset( $out['gap_image'] ) ) {
+			$out['gap_image'] = __( 'Image', 'ai-auto-poster' );
+		}
+		return $out;
+	}
+
+	public static function render_image_column( $column, $post_id ) {
+		if ( 'gap_image' !== $column ) {
+			return;
+		}
+		$thumb = get_the_post_thumbnail( $post_id, 'thumbnail', array( 'alt' => '' ) );
+		$edit  = get_edit_post_link( $post_id );
+		$img   = $thumb ? $thumb : '<span class="dashicons dashicons-format-image gap-col-empty" aria-hidden="true"></span>';
+		echo $edit ? '<a href="' . esc_url( $edit ) . '">' . $img . '</a>' : $img; // phpcs:ignore -- core thumbnail markup.
+
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$job = GAP_Jobs::get( 'image', $post_id );
+		if ( $job && ! $job['stale'] ) {
+			$text = '' !== $job['stage'] ? $job['stage'] : __( 'Starting…', 'ai-auto-poster' );
+			echo '<div class="gap-col-state"><span class="spinner is-active"></span>' . esc_html( $text ) . '</div>';
+			return;
+		}
+		if ( GAP_Scheduler::image_queued( $post_id ) ) {
+			echo '<div class="gap-col-state">' . esc_html__( 'Image queued…', 'ai-auto-poster' ) . '</div>';
+			return;
 		}
 		if ( ! GAP_Plugin::images_supported() ) {
-			return $actions;
+			return;
 		}
-		$url = wp_nonce_url( admin_url( 'admin-post.php?action=gap_image&post=' . (int) $post->ID ), 'gap_image_' . (int) $post->ID );
-		if ( has_post_thumbnail( $post->ID ) ) {
-			$actions['gap_image'] = sprintf(
-				'<a href="%s" onclick="return confirm(\'%s\');">%s</a>',
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=gap_image&post=' . (int) $post_id ), 'gap_image_' . (int) $post_id );
+		if ( $thumb ) {
+			printf(
+				'<div class="gap-col-action"><a href="%s" onclick="return confirm(\'%s\');">%s</a></div>',
 				esc_url( add_query_arg( 'replace', 1, $url ) ),
 				esc_js( __( 'Generate a new featured image? It replaces the current one on this post and on translations that show the same or a generated image. The old image stays in the Media Library.', 'ai-auto-poster' ) ),
-				esc_html__( 'Regenerate image', 'ai-auto-poster' )
+				esc_html__( 'Regenerate', 'ai-auto-poster' )
 			);
 		} else {
-			$actions['gap_image'] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Generate image', 'ai-auto-poster' ) );
+			printf( '<div class="gap-col-action"><a href="%s">%s</a></div>', esc_url( $url ), esc_html__( 'Generate', 'ai-auto-poster' ) );
 		}
-		return $actions;
+	}
+
+	public static function image_column_styles() {
+		if ( 'post' !== ( get_current_screen()->post_type ?? '' ) ) {
+			return;
+		}
+		echo '<style>
+			.fixed .column-gap_image{width:84px}
+			.column-gap_image img{width:64px;height:64px;object-fit:cover;display:block;border-radius:2px}
+			.column-gap_image .gap-col-empty{width:64px;height:64px;font-size:40px;line-height:64px;text-align:center;color:#c3c4c7;background:#f6f7f7;border-radius:2px}
+			.column-gap_image .gap-col-action,.column-gap_image .gap-col-state{margin-top:4px;font-size:12px;line-height:1.4}
+			.column-gap_image .gap-col-state{color:#646970}
+			.column-gap_image .spinner{float:none;width:12px;height:12px;margin:0 4px 0 0;background-size:12px 12px;vertical-align:-1px}
+		</style>';
 	}
 
 	private static function bulk_image( $redirect, $post_ids ) {
