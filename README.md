@@ -43,7 +43,7 @@ If a queued job stays waiting for more than a minute, the log page checks why WP
 
 ## Facebook tasks
 
-Choose **Copy new posts of a Facebook page** as the task type. Each run (every 15 or 30 minutes is a good schedule) reads the page's latest 25 posts and copies the ones it has not seen yet, oldest first, up to the "Posts per check" limit. By default the first check only remembers the posts already on the page, so the task copies posts published after it was created. **Check source** in the task list reads the page without copying anything.
+Choose **Copy new posts of a Facebook page** as the task type. Each run (every 15 or 30 minutes is a good schedule) reads the page's latest 25 posts and copies the ones it has not seen yet, oldest first, up to the "Posts per check" limit. By default the first check only remembers the posts already on the page, so the task copies posts published after it was created; set "Earlier posts to copy" (up to 25) to also copy that many of the latest existing posts. **Check source** in the task list reads the page without copying anything.
 
 Two ways to read the page:
 

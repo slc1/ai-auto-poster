@@ -20,7 +20,13 @@ class GAP_Facebook {
 	/** @return array Settings of a Facebook task, with defaults. */
 	public static function config( $task ) {
 		$cfg = json_decode( (string) ( $task->source ?? '' ), true );
-		return array_merge( self::defaults(), is_array( $cfg ) ? $cfg : array() );
+		$cfg = is_array( $cfg ) ? $cfg : array();
+		// Tasks saved before "initial" had skip_old: 0 meant "copy everything that is there".
+		if ( ! isset( $cfg['initial'] ) && isset( $cfg['skip_old'] ) && ! $cfg['skip_old'] ) {
+			$cfg['initial'] = self::FETCH;
+		}
+		unset( $cfg['skip_old'] );
+		return array_merge( self::defaults(), $cfg );
 	}
 
 	public static function defaults() {
@@ -31,9 +37,25 @@ class GAP_Facebook {
 			'feed'     => '',
 			'text'     => 'copy', // copy | rewrite
 			'per_run'  => 3,
-			'skip_old' => 1,
+			'initial'  => 0,
 			'link'     => 1,
 		);
+	}
+
+	/** How many of the posts already on the page the first check copies (0 = none, only newer posts). */
+	public static function initial_count( array $cfg ) {
+		return min( self::FETCH, max( 0, (int) ( $cfg['initial'] ?? 0 ) ) );
+	}
+
+	/** Posts sorted newest first. */
+	private static function newest_first( array $items ) {
+		usort(
+			$items,
+			static function ( $a, $b ) {
+				return $b['time'] <=> $a['time'];
+			}
+		);
+		return $items;
 	}
 
 	/**
@@ -382,11 +404,14 @@ class GAP_Facebook {
 		$state = self::state( $task );
 		if ( ! $state['init'] ) {
 			$state['init'] = true;
-			if ( $cfg['skip_old'] ) {
-				foreach ( $items as $item ) {
-					$state['seen'][] = (string) $item['id'];
-				}
-				self::save_state( $task->id, $state );
+			$initial       = self::initial_count( $cfg );
+			$older         = array_slice( self::newest_first( $items ), $initial );
+			foreach ( $older as $item ) {
+				$state['seen'][] = (string) $item['id'];
+			}
+			self::save_state( $task->id, $state );
+			$copy = count( $items ) - count( $older );
+			if ( ! $copy ) {
 				$msg = sprintf(
 					/* translators: %d: number of posts. */
 					__( 'First check: %d posts already on the page were skipped. Posts published from now on will be copied.', 'ai-auto-poster' ),
@@ -396,6 +421,16 @@ class GAP_Facebook {
 				self::finish( $task, 'success', $msg );
 				return array();
 			}
+			GAP_DB::log(
+				$task->id,
+				'info',
+				sprintf(
+					/* translators: 1: number of posts to copy, 2: number of skipped posts. */
+					__( 'First check: the %1$d latest posts already on the page will be copied, %2$d older ones were skipped.', 'ai-auto-poster' ),
+					$copy,
+					count( $older )
+				)
+			);
 		}
 
 		$new = array_slice( self::unseen( $items, $state ), 0, max( 1, min( self::MAX_PER_RUN, (int) $cfg['per_run'] ) ) );
@@ -568,7 +603,7 @@ class GAP_Facebook {
 	 */
 	public static function check( $task ) {
 		$items = self::fetch( self::config( $task ) );
-		// Before the first run, skipped posts count as copied: they never will be.
+		// Before the first run, only the posts the first check will copy count as pending.
 		if ( is_wp_error( $items ) ) {
 			return $items;
 		}
@@ -577,7 +612,7 @@ class GAP_Facebook {
 		}
 		$cfg     = self::config( $task );
 		$state   = self::state( $task );
-		$pending = $state['init'] ? count( self::unseen( $items, $state ) ) : ( $cfg['skip_old'] ? 0 : count( $items ) );
+		$pending = $state['init'] ? count( self::unseen( $items, $state ) ) : min( count( $items ), self::initial_count( $cfg ) );
 		$latest  = $items[0];
 		foreach ( $items as $item ) {
 			if ( $item['time'] > $latest['time'] ) {

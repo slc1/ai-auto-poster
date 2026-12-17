@@ -457,7 +457,13 @@ class GAP_Admin {
 						<td>
 							<input type="number" id="gap-fb-per-run" name="fb_per_run" min="1" max="<?php echo (int) GAP_Facebook::MAX_PER_RUN; ?>" value="<?php echo (int) $fb['per_run']; ?>">
 							<p class="description"><?php esc_html_e( 'At most this many new posts are copied per check, oldest first; the rest wait for the next check.', 'ai-auto-poster' ); ?></p>
-							<label><input type="checkbox" name="fb_skip_old" value="1" <?php checked( (int) $fb['skip_old'], 1 ); ?>> <?php esc_html_e( 'At the first check, skip the posts already on the page and copy only newer ones', 'ai-auto-poster' ); ?></label>
+						</td>
+					</tr>
+					<tr data-gap-show="facebook">
+						<th><label for="gap-fb-initial"><?php esc_html_e( 'Earlier posts to copy', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="number" id="gap-fb-initial" name="fb_initial" min="0" max="<?php echo (int) GAP_Facebook::FETCH; ?>" value="<?php echo (int) GAP_Facebook::initial_count( $fb ); ?>">
+							<p class="description"><?php esc_html_e( 'How many of the latest posts already on the page the first check copies (up to 25). 0: copy only posts published after the task is created. The posts are copied over several checks if there are more than "Posts per check". Changing the page or the feed starts over with a new first check.', 'ai-auto-poster' ); ?></p>
 						</td>
 					</tr>
 					<tr data-gap-show="generate">
@@ -649,7 +655,7 @@ class GAP_Admin {
 			'feed'     => (string) $feed,
 			'text'     => 'rewrite' === ( $p['fb_text'] ?? '' ) ? 'rewrite' : 'copy',
 			'per_run'  => min( GAP_Facebook::MAX_PER_RUN, max( 1, (int) ( $p['fb_per_run'] ?? 3 ) ) ),
-			'skip_old' => empty( $p['fb_skip_old'] ) ? 0 : 1,
+			'initial'  => min( GAP_Facebook::FETCH, max( 0, (int) ( $p['fb_initial'] ?? 0 ) ) ),
 			'link'     => empty( $p['fb_link'] ) ? 0 : 1,
 		);
 	}

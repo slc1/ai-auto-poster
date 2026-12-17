@@ -135,6 +135,25 @@ ok(3===count(GAP_DB::$logs) && false!==strpos(GAP_DB::$logs[0][1],'try again') &
 ok(in_array('7',$st['seen'],true) && !isset($st['fails']['7']) && 'error'===$task->last_status, 'given-up post marked seen');
 GAP_Generator::$fail=false;
 
+// "Earlier posts to copy": the first check copies the N latest posts already on the page.
+GAP_Generator::$published=[]; GAP_DB::$logs=[]; GAP_Scheduler::$queued=[];
+$t2 = (object)(array)$task; $GLOBALS['task']=$t2;
+$t2->source = json_encode(['via'=>'rss','feed'=>'https://rss.app/f.xml','per_run'=>2,'initial'=>3]); $t2->source_state='';
+$GLOBALS['http'] = $feed2([11,15,12,14,13]);
+ok(false!==strpos(GAP_Facebook::check($t2),'3 not copied yet'), 'check before first run counts the initial posts');
+$done = GAP_Facebook::run_task($t2);
+$st = GAP_Facebook::state($t2);
+ok(['Пост 13','Пост 14']===array_map(fn($p)=>$p['articles']['uk']['title'],GAP_Generator::$published), 'first check copies the latest of them, oldest first, per_run at a time');
+ok(in_array('11',$st['seen'],true) && in_array('12',$st['seen'],true) && !in_array('15',$st['seen'],true), 'older posts skipped, the rest wait');
+ok(false!==strpos(GAP_DB::$logs[0][1],'3 latest') && false!==strpos(GAP_DB::$logs[0][1],'2 older'), 'first check logged with counts');
+GAP_Generator::$published=[];
+GAP_Facebook::run_task($t2);
+ok(['Пост 15']===array_map(fn($p)=>$p['articles']['uk']['title'],GAP_Generator::$published), 'remaining initial post copied at the next check');
+ok(GAP_Facebook::FETCH===GAP_Facebook::initial_count(GAP_Facebook::config((object)['source'=>json_encode(['skip_old'=>0])]))
+	&& 0===GAP_Facebook::initial_count(GAP_Facebook::config((object)['source'=>json_encode(['skip_old'=>1])]))
+	&& 25===GAP_Facebook::initial_count(['initial'=>99]), 'legacy skip_old mapped, value clamped');
+$GLOBALS['task']=$task;
+
 // Picture from the post, rewrite mode.
 GAP_Generator::$published=[]; GAP_Scheduler::$queued=[];
 $task->source = json_encode(['via'=>'rss','feed'=>'https://rss.app/f.xml','per_run'=>3,'text'=>'rewrite','link'=>0]);
