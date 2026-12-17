@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       AI Auto Poster
- * Description:       Generates posts with AI (Groq or xAI Grok) from a master prompt and keywords, on a WP-Cron schedule.
+ * Description:       Generates posts with AI (Groq or xAI Grok) from a master prompt and keywords, or copies new posts of a Facebook page, on a WP-Cron schedule.
  * Version:           1.0.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -14,7 +14,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'GAP_VERSION', '1.0.0' );
-define( 'GAP_DB_VERSION', '1' );
+define( 'GAP_DB_VERSION', '2' );
 define( 'GAP_FILE', __FILE__ );
 define( 'GAP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'GAP_URL', plugin_dir_url( __FILE__ ) );
@@ -25,6 +25,7 @@ require_once GAP_DIR . 'includes/class-gap-ai-client.php';
 require_once GAP_DIR . 'includes/class-gap-image-client.php';
 require_once GAP_DIR . 'includes/class-gap-lang.php';
 require_once GAP_DIR . 'includes/class-gap-generator.php';
+require_once GAP_DIR . 'includes/class-gap-facebook.php';
 require_once GAP_DIR . 'includes/class-gap-scheduler.php';
 require_once GAP_DIR . 'includes/class-gap-jobs.php';
 require_once GAP_DIR . 'includes/class-gap-admin.php';

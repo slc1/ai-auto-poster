@@ -95,7 +95,8 @@ class GAP_Generator {
 	/**
 	 * @param array $p {
 	 *   prompt: string, keywords: string, chars: int, language: string (slug or ''),
-	 *   image: bool, avoid_titles: string[]
+	 *   image: bool, avoid_titles: string[],
+	 *   source?: string Text to rewrite into the article (Facebook tasks) instead of writing on keywords.
 	 * }
 	 * @return array|WP_Error Normalized article.
 	 */
@@ -104,8 +105,9 @@ class GAP_Generator {
 		$chars    = max( 300, (int) $p['chars'] );
 		$language = self::language_label( $p['language'] ?? '' );
 		$prompt   = trim( (string) ( $p['prompt'] ?? '' ) );
+		$source   = trim( (string) ( $p['source'] ?? '' ) );
 		if ( '' === $prompt ) {
-			$prompt = $s['master_prompt'];
+			$prompt = '' !== $source ? GAP_Plugin::default_rewrite_prompt() : $s['master_prompt'];
 		}
 
 		$user = strtr(
@@ -115,9 +117,14 @@ class GAP_Generator {
 				'{chars}'     => (string) $chars,
 				'{site_name}' => get_bloginfo( 'name' ),
 				'{language}'  => $language,
+				'{source}'    => $source,
 			)
 		);
-		if ( false === strpos( $prompt, '{keywords}' ) ) {
+		if ( '' !== $source ) {
+			if ( false === strpos( $prompt, '{source}' ) ) {
+				$user .= "\n\nSource post:\n" . $source;
+			}
+		} elseif ( false === strpos( $prompt, '{keywords}' ) ) {
 			$user .= "\n\nKeywords: " . $p['keywords'];
 		}
 		if ( ! empty( $p['avoid_titles'] ) ) {
@@ -959,6 +966,29 @@ class GAP_Generator {
 	 * ======================================================= */
 
 	/**
+	 * The article in the first language plus its translations into the others; a failed translation
+	 * is a warning, not an error.
+	 *
+	 * @param string[] $langs Primary first, as resolve_languages() returns them.
+	 * @return array [ articles: lang => article, warnings: string[] ]
+	 */
+	public static function translate_set( array $article, array $langs ) {
+		$articles = array( $langs[0] => $article );
+		$warnings = array();
+		foreach ( array_slice( $langs, 1 ) as $lang ) {
+			/* translators: %s: language name. */
+			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
+			$t = self::translate_article( $article, $lang );
+			if ( is_wp_error( $t ) ) {
+				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
+				continue;
+			}
+			$articles[ $lang ] = $t;
+		}
+		return array( $articles, $warnings );
+	}
+
+	/**
 	 * @return array|WP_Error Result of publish_set().
 	 */
 	public static function run_task( $task ) {
@@ -986,18 +1016,7 @@ class GAP_Generator {
 			return self::fail( $task, $article, $keywords );
 		}
 
-		$articles = array( $primary => $article );
-		$warnings = array();
-		foreach ( array_slice( $langs, 1 ) as $lang ) {
-			/* translators: %s: language name. */
-			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
-			$t = self::translate_article( $article, $lang );
-			if ( is_wp_error( $t ) ) {
-				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
-				continue;
-			}
-			$articles[ $lang ] = $t;
-		}
+		list( $articles, $warnings ) = self::translate_set( $article, $langs );
 
 		$image = null;
 		if ( $task->generate_image ) {

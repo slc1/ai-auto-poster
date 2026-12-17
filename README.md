@@ -5,6 +5,7 @@ A WordPress plugin that generates and publishes posts with AI on a WP-Cron sched
 - Text: **Groq** (key `gsk_…`) or **xAI Grok** (key `xai-…`). The provider is detected from the key.
 - Images (optional): **AI Horde** (free, no sign-up; volunteer GPUs, so it can take from 30 seconds to 20 minutes or more when busy; a free personal key gives priority over anonymous jobs, and images that time out are retried automatically), **Cloudflare Workers AI** (free daily allowance), **OpenAI** or **xAI**.
 - Tasks: master prompt + keywords, length in characters (the article always ends logically), publish or save as draft, image on/off, category, author, schedule.
+- **Facebook tasks**: watch a Facebook page and copy its new posts into a chosen category, as they are (the first line becomes the title) or rewritten into an article by the AI, with translations, a link to the original and the post's picture as the featured image (or a generated image when the post has none, made in the background). See [Facebook tasks](#facebook-tasks).
 - **Polylang or WPML**: the article is written in the main language and translated into the others; the posts are linked as translations. Polylang is used when both are active. WPML support goes through its public hooks (`wpml_active_languages`, `wpml_set_element_language_details`, …) and is covered by tests against a simulated WPML only — check it on a staging site first. A "Translate into missing languages" action in the Posts list works for any post.
 - **Generate image**: the Posts list gets an "Image" column (it can be hidden in Screen Options) with the featured image thumbnail and a "Generate" / "Regenerate" link or the current progress, plus a bulk action; the post editor gets a button in the "AI Auto Poster" box of the post editor, while an image service is configured. The editor box shows the progress and puts the finished image into the editor's featured image field. The image description is the one saved when the post was generated, or is written by the text model from the title and text. The image is also set on the post's translations that have none. Posts that already have one can regenerate it (list and editor): the new image replaces the old one on the post and on translations that show the same or another generated image; an image chosen by hand for a translation is kept, and old images stay in the Media Library.
 - **Post types**: in Settings, choose the standard and custom post types (posts, pages, any registered type with an admin screen) that get the Image column, the editor box, image generation and "Translate into missing languages". Posts only by default. Translations keep the type, page template, menu order, the parent (when it is already translated) and the terms of other taxonomies, mapped to their translations where Polylang or WPML translates the taxonomy. Generation tasks always create posts.
@@ -39,6 +40,17 @@ WP-Cron runs when the site gets visits. For an exact schedule, add a system cron
 ```
 
 If a queued job stays waiting for more than a minute, the log page checks why WP-Cron does not start it — `DISABLE_WP_CRON` without a server cron, a site that cannot reach its own `wp-cron.php` (Basic Auth, firewall, SSL), or another plugin's event stuck at the head of the queue — and offers **Run now**, which runs the job in the browser request instead of WP-Cron.
+
+## Facebook tasks
+
+Choose **Copy new posts of a Facebook page** as the task type. Each run (every 15 or 30 minutes is a good schedule) reads the page's latest 25 posts and copies the ones it has not seen yet, oldest first, up to the "Posts per check" limit. By default the first check only remembers the posts already on the page, so the task copies posts published after it was created. **Check source** in the task list reads the page without copying anything.
+
+Two ways to read the page:
+
+- **Graph API** — for a page you manage. Create an app at developers.facebook.com, open the Graph API Explorer, get a *page* access token with `pages_read_engagement`, and paste it with the page ID (or the page address). A page token made from a long-lived user token does not expire. Facebook does not give other pages' posts to the API without its "Page Public Content Access" review.
+- **RSS feed** — for any public page. Create the page's feed in a service such as rss.app, FetchRSS or a self-hosted RSS-Bridge, and paste the feed address. How fresh and complete the posts are depends on that service (free plans often refresh only every few hours).
+
+Copying someone else's content may need their permission; the link to the original can be added automatically. Posts without text (a shared link or a photo only) are skipped. A post that fails three checks in a row is skipped, so it does not block the others. The plugin never copies the same Facebook post twice: the WordPress post keeps its source ID in `_gap_source_id`.
 
 ## Translations
 

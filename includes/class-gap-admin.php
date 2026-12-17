@@ -68,6 +68,9 @@ class GAP_Admin {
 
 		$tasks = array();
 		foreach ( GAP_DB::get_tasks() as $t ) {
+			if ( self::is_facebook( $t ) ) {
+				continue;
+			}
 			$tasks[ $t->id ] = array(
 				'prompt'    => (string) $t->prompt,
 				'keywords'  => GAP_Generator::pick_keywords( $t ),
@@ -181,6 +184,10 @@ class GAP_Admin {
 		}
 	}
 
+	private static function is_facebook( $task ) {
+		return 'facebook' === ( $task->task_type ?? 'generate' );
+	}
+
 	private static function fmt_gmt( $gmt ) {
 		return $gmt ? esc_html( get_date_from_gmt( $gmt, 'd.m.Y H:i' ) ) : '—';
 	}
@@ -260,7 +267,7 @@ class GAP_Admin {
 			<table class="widefat striped gap-table">
 				<thead><tr>
 					<th><?php esc_html_e( 'Name', 'ai-auto-poster' ); ?></th>
-					<th><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></th>
+					<th><?php esc_html_e( 'Keywords / source', 'ai-auto-poster' ); ?></th>
 					<th><?php esc_html_e( 'Languages', 'ai-auto-poster' ); ?></th>
 					<th><?php esc_html_e( 'Schedule', 'ai-auto-poster' ); ?></th>
 					<th><?php esc_html_e( 'Next run', 'ai-auto-poster' ); ?></th>
@@ -287,6 +294,13 @@ class GAP_Admin {
 								<br><span class="gap-badge"><?php esc_html_e( 'disabled', 'ai-auto-poster' ); ?></span>
 							<?php endif; ?>
 						</td>
+						<?php if ( self::is_facebook( $t ) ) : ?>
+							<?php $fb = GAP_Facebook::config( $t ); ?>
+							<td>
+								<?php echo esc_html( 'Facebook: ' . GAP_Facebook::source_label( $fb ) ); ?>
+								<br><small><?php echo 'rewrite' === $fb['text'] ? esc_html__( 'rewritten by AI', 'ai-auto-poster' ) : esc_html__( 'copied as is', 'ai-auto-poster' ); ?></small>
+							</td>
+						<?php else : ?>
 						<td>
 							<?php
 							/* translators: 1: number of keyword lines, 2: keyword mode, e.g. "in turn". */
@@ -301,6 +315,7 @@ class GAP_Admin {
 								</small>
 							<?php endif; ?>
 						</td>
+						<?php endif; ?>
 						<td><?php echo self::languages_text( $t->languages ); // phpcs:ignore ?></td>
 						<td><?php echo esc_html( $recs[ $t->recurrence ] ?? $t->recurrence ); ?></td>
 						<td><?php echo $next ? esc_html( wp_date( 'd.m.Y H:i', $next ) ) : '—'; ?></td>
@@ -315,20 +330,28 @@ class GAP_Admin {
 							<?php echo 'publish' === $t->post_status ? esc_html__( 'Publish', 'ai-auto-poster' ) : esc_html__( 'Draft', 'ai-auto-poster' ); ?>
 							<br><small>
 							<?php
-							echo esc_html(
-								sprintf(
-									/* translators: 1: "with image" / "without image", 2: target length in characters. */
-									__( '%1$s · %2$d chars', 'ai-auto-poster' ),
-									$t->generate_image ? __( 'with image', 'ai-auto-poster' ) : __( 'without image', 'ai-auto-poster' ),
-									(int) $t->char_count
-								)
-							);
+							if ( self::is_facebook( $t ) ) {
+								echo $t->generate_image ? esc_html__( 'post image, otherwise AI', 'ai-auto-poster' ) : esc_html__( 'post image only', 'ai-auto-poster' );
+							} else {
+								echo esc_html(
+									sprintf(
+										/* translators: 1: "with image" / "without image", 2: target length in characters. */
+										__( '%1$s · %2$d chars', 'ai-auto-poster' ),
+										$t->generate_image ? __( 'with image', 'ai-auto-poster' ) : __( 'without image', 'ai-auto-poster' ),
+										(int) $t->char_count
+									)
+								);
+							}
 							?>
 							</small>
 						</td>
 						<td class="gap-actions">
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-tasks&action=edit&id=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Edit', 'ai-auto-poster' ); ?></a> |
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-test&task=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Test', 'ai-auto-poster' ); ?></a> |
+							<?php if ( self::is_facebook( $t ) ) : ?>
+								<a href="<?php echo esc_url( $url( 'check' ) ); ?>"><?php esc_html_e( 'Check source', 'ai-auto-poster' ); ?></a> |
+							<?php else : ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-test&task=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Test', 'ai-auto-poster' ); ?></a> |
+							<?php endif; ?>
 							<a href="<?php echo esc_url( $url( 'run' ) ); ?>"><?php esc_html_e( 'Run now', 'ai-auto-poster' ); ?></a> |
 							<a href="<?php echo esc_url( $url( 'toggle' ) ); ?>"><?php echo $t->active ? esc_html__( 'Disable', 'ai-auto-poster' ) : esc_html__( 'Enable', 'ai-auto-poster' ); ?></a> |
 							<a href="<?php echo esc_url( admin_url( 'admin.php?page=gap-logs&task=' . (int) $t->id ) ); ?>"><?php esc_html_e( 'Log', 'ai-auto-poster' ); ?></a> |
@@ -367,7 +390,11 @@ class GAP_Admin {
 			'recurrence'     => 'daily',
 			'start_at'       => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS ),
 			'active'         => 1,
+			'task_type'      => 'generate',
+			'source'         => '',
 		);
+		$type = self::is_facebook( $t ) ? 'facebook' : 'generate';
+		$fb   = GAP_Facebook::config( $t );
 		$checked_langs = GAP_Generator::resolve_languages( $t->languages );
 		$keyword_modes = array(
 			'rotate' => __( 'In turn (line by line)', 'ai-auto-poster' ),
@@ -378,7 +405,7 @@ class GAP_Admin {
 		<div class="wrap">
 			<h1><?php echo $t->id ? esc_html__( 'Edit task', 'ai-auto-poster' ) : esc_html__( 'New task', 'ai-auto-poster' ); ?></h1>
 			<?php self::notice(); ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="gap-task-form" data-new="<?php echo $t->id ? 0 : 1; ?>">
 				<input type="hidden" name="action" value="gap_save_task">
 				<input type="hidden" name="id" value="<?php echo (int) $t->id; ?>">
 				<?php wp_nonce_field( 'gap_save_task' ); ?>
@@ -388,13 +415,59 @@ class GAP_Admin {
 						<td><input type="text" id="gap-name" name="name" class="regular-text" value="<?php echo esc_attr( $t->name ); ?>" required></td>
 					</tr>
 					<tr>
+						<th><?php esc_html_e( 'Task type', 'ai-auto-poster' ); ?></th>
+						<td>
+							<label><input type="radio" name="task_type" value="generate" <?php checked( $type, 'generate' ); ?>> <?php esc_html_e( 'Write articles on keywords', 'ai-auto-poster' ); ?></label><br>
+							<label><input type="radio" name="task_type" value="facebook" <?php checked( $type, 'facebook' ); ?>> <?php esc_html_e( 'Copy new posts of a Facebook page', 'ai-auto-poster' ); ?></label>
+						</td>
+					</tr>
+					<tr data-gap-show="facebook">
+						<th><?php esc_html_e( 'Facebook source', 'ai-auto-poster' ); ?></th>
+						<td>
+							<label><input type="radio" name="fb_via" value="graph" <?php checked( $fb['via'], 'graph' ); ?>> <?php esc_html_e( 'Graph API: a page I manage', 'ai-auto-poster' ); ?></label><br>
+							<label><input type="radio" name="fb_via" value="rss" <?php checked( $fb['via'], 'rss' ); ?>> <?php esc_html_e( 'RSS feed of the page: any public page', 'ai-auto-poster' ); ?></label>
+							<p class="description"><?php esc_html_e( 'Facebook gives a page\'s posts through its API only to the page\'s admins. For another page, create its RSS feed in a service such as rss.app, FetchRSS or RSS-Bridge and paste the feed address.', 'ai-auto-poster' ); ?></p>
+						</td>
+					</tr>
+					<tr data-gap-show="graph">
+						<th><label for="gap-fb-page"><?php esc_html_e( 'Page ID or address', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="text" id="gap-fb-page" name="fb_page" class="regular-text" value="<?php echo esc_attr( $fb['page'] ); ?>" placeholder="https://www.facebook.com/…"></td>
+					</tr>
+					<tr data-gap-show="graph">
+						<th><label for="gap-fb-token"><?php esc_html_e( 'Page access token', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="password" id="gap-fb-token" name="fb_token" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo '' !== $fb['token'] ? esc_attr__( 'Saved. Leave empty to keep it.', 'ai-auto-poster' ) : ''; ?>">
+							<p class="description"><?php echo wp_kses_post( __( 'A page token with the <code>pages_read_engagement</code> permission, e.g. from the Graph API Explorer of your Facebook app. A token made from a long-lived user token does not expire.', 'ai-auto-poster' ) ); ?></p>
+						</td>
+					</tr>
+					<tr data-gap-show="rss">
+						<th><label for="gap-fb-feed"><?php esc_html_e( 'RSS feed address', 'ai-auto-poster' ); ?></label></th>
+						<td><input type="url" id="gap-fb-feed" name="fb_feed" class="large-text" value="<?php echo esc_attr( $fb['feed'] ); ?>" placeholder="https://rss.app/feeds/….xml"></td>
+					</tr>
+					<tr data-gap-show="facebook">
+						<th><?php esc_html_e( 'Post text', 'ai-auto-poster' ); ?></th>
+						<td>
+							<label><input type="radio" name="fb_text" value="copy" <?php checked( $fb['text'], 'copy' ); ?>> <?php esc_html_e( 'Copy as is (the title is the first line of the post)', 'ai-auto-poster' ); ?></label><br>
+							<label><input type="radio" name="fb_text" value="rewrite" <?php checked( $fb['text'], 'rewrite' ); ?>> <?php esc_html_e( 'Rewrite into an article with AI (uses the task prompt and the number of characters)', 'ai-auto-poster' ); ?></label><br>
+							<label><input type="checkbox" name="fb_link" value="1" <?php checked( (int) $fb['link'], 1 ); ?>> <?php esc_html_e( 'Add a link to the original post at the end', 'ai-auto-poster' ); ?></label>
+						</td>
+					</tr>
+					<tr data-gap-show="facebook">
+						<th><label for="gap-fb-per-run"><?php esc_html_e( 'Posts per check', 'ai-auto-poster' ); ?></label></th>
+						<td>
+							<input type="number" id="gap-fb-per-run" name="fb_per_run" min="1" max="<?php echo (int) GAP_Facebook::MAX_PER_RUN; ?>" value="<?php echo (int) $fb['per_run']; ?>">
+							<p class="description"><?php esc_html_e( 'At most this many new posts are copied per check, oldest first; the rest wait for the next check.', 'ai-auto-poster' ); ?></p>
+							<label><input type="checkbox" name="fb_skip_old" value="1" <?php checked( (int) $fb['skip_old'], 1 ); ?>> <?php esc_html_e( 'At the first check, skip the posts already on the page and copy only newer ones', 'ai-auto-poster' ); ?></label>
+						</td>
+					</tr>
+					<tr data-gap-show="generate">
 						<th><label for="gap-keywords"><?php esc_html_e( 'Keywords', 'ai-auto-poster' ); ?></label></th>
 						<td>
 							<textarea id="gap-keywords" name="keywords" rows="8" class="large-text code" required><?php echo esc_textarea( $t->keywords ); ?></textarea>
 							<p class="description"><?php esc_html_e( 'One line is one topic (several words separated by commas are fine). Each run takes a line according to the chosen mode.', 'ai-auto-poster' ); ?></p>
 						</td>
 					</tr>
-					<tr>
+					<tr data-gap-show="generate">
 						<th><?php esc_html_e( 'Keyword mode', 'ai-auto-poster' ); ?></th>
 						<td>
 							<select name="keyword_mode">
@@ -404,14 +477,15 @@ class GAP_Admin {
 							</select>
 						</td>
 					</tr>
-					<tr>
+					<tr data-gap-show="ai-text">
 						<th><label for="gap-prompt"><?php esc_html_e( 'Task prompt', 'ai-auto-poster' ); ?></label></th>
 						<td>
-							<textarea id="gap-prompt" name="prompt" rows="8" class="large-text" placeholder="<?php echo esc_attr( GAP_Plugin::settings()['master_prompt'] ); ?>"><?php echo esc_textarea( (string) $t->prompt ); ?></textarea>
-							<p class="description"><?php echo wp_kses_post( __( 'Leave empty to use the master prompt from the settings. Placeholders: <code>{keywords}</code>, <code>{chars}</code>, <code>{site_name}</code>, <code>{language}</code>.', 'ai-auto-poster' ) ); ?></p>
+							<textarea id="gap-prompt" name="prompt" rows="8" class="large-text" placeholder="<?php echo esc_attr( 'facebook' === $type ? GAP_Plugin::default_rewrite_prompt() : GAP_Plugin::settings()['master_prompt'] ); ?>" data-placeholder-generate="<?php echo esc_attr( GAP_Plugin::settings()['master_prompt'] ); ?>" data-placeholder-facebook="<?php echo esc_attr( GAP_Plugin::default_rewrite_prompt() ); ?>"><?php echo esc_textarea( (string) $t->prompt ); ?></textarea>
+							<p class="description" data-gap-show="generate"><?php echo wp_kses_post( __( 'Leave empty to use the master prompt from the settings. Placeholders: <code>{keywords}</code>, <code>{chars}</code>, <code>{site_name}</code>, <code>{language}</code>.', 'ai-auto-poster' ) ); ?></p>
+							<p class="description" data-gap-show="facebook"><?php echo wp_kses_post( __( 'Leave empty to use the default prompt shown in the field. Placeholders: <code>{source}</code> (the text of the post), <code>{chars}</code>, <code>{site_name}</code>, <code>{language}</code>.', 'ai-auto-poster' ) ); ?></p>
 						</td>
 					</tr>
-					<tr>
+					<tr data-gap-show="ai-text">
 						<th><label for="gap-chars"><?php esc_html_e( 'Number of characters', 'ai-auto-poster' ); ?></label></th>
 						<td>
 							<input type="number" id="gap-chars" name="char_count" min="<?php echo (int) self::MIN_CHARS; ?>" max="<?php echo (int) self::MAX_CHARS; ?>" step="100" value="<?php echo (int) $t->char_count; ?>">
@@ -431,7 +505,14 @@ class GAP_Admin {
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Image', 'ai-auto-poster' ); ?></th>
-						<td><label><input type="checkbox" name="generate_image" value="1" <?php checked( (int) $t->generate_image, 1 ); ?>> <?php esc_html_e( 'Generate an image and set it as the featured image', 'ai-auto-poster' ); ?></label><?php self::images_note(); ?></td>
+						<td>
+							<label><input type="checkbox" name="generate_image" value="1" <?php checked( (int) $t->generate_image, 1 ); ?>>
+								<span data-gap-show="generate"><?php esc_html_e( 'Generate an image and set it as the featured image', 'ai-auto-poster' ); ?></span>
+								<span data-gap-show="facebook"><?php esc_html_e( 'Generate an image when the post has none', 'ai-auto-poster' ); ?></span>
+							</label>
+							<p class="description" data-gap-show="facebook"><?php esc_html_e( 'The picture of the Facebook post always becomes the featured image. A generated one is made in the background after the post is saved.', 'ai-auto-poster' ); ?></p>
+							<?php self::images_note(); ?>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Category', 'ai-auto-poster' ); ?></th>
@@ -522,14 +603,55 @@ class GAP_Admin {
 			'recurrence'     => isset( $recs[ $p['recurrence'] ?? '' ] ) ? $p['recurrence'] : 'daily',
 			'start_at'       => $start_at,
 			'active'         => empty( $p['active'] ) ? 0 : 1,
+			'task_type'      => 'facebook' === ( $p['task_type'] ?? '' ) ? 'facebook' : 'generate',
 		);
+
+		$problem = '';
+		if ( 'facebook' === $data['task_type'] ) {
+			$old = $id ? GAP_DB::get_task( $id ) : null;
+			$was = $old ? GAP_Facebook::config( $old ) : GAP_Facebook::defaults();
+			$src = self::facebook_source( $p, $was );
+			if ( ! $old || ! self::is_facebook( $old ) || $src['via'] !== $was['via'] || $src['page'] !== $was['page'] || $src['feed'] !== $was['feed'] ) {
+				// Another page: what was seen on the old one means nothing here.
+				$data['source_state'] = '';
+			}
+			$data['source'] = wp_json_encode( $src );
+			if ( 'rss' === $src['via'] ? '' === $src['feed'] : ( '' === $src['page'] || '' === $src['token'] ) ) {
+				$problem = 'rss' === $src['via']
+					? __( 'Task saved, but it has no RSS feed address: it will not run until you add one.', 'ai-auto-poster' )
+					: __( 'Task saved, but it has no page ID or access token: it will not run until you add them.', 'ai-auto-poster' );
+			}
+		}
 
 		$id = GAP_DB::save_task( $data, $id );
 		if ( ! $id ) {
 			self::redirect( 'gap-tasks', __( 'Could not save the task.', 'ai-auto-poster' ), array( 'gap_err' => 1 ) );
 		}
 		GAP_Scheduler::schedule_task( GAP_DB::get_task( $id ) );
+		if ( '' !== $problem ) {
+			self::redirect( 'gap-tasks', $problem, array( 'gap_err' => 1 ) );
+		}
 		self::redirect( 'gap-tasks', __( 'Task saved.', 'ai-auto-poster' ) );
+	}
+
+	/**
+	 * Facebook settings from the task form. An empty token field keeps the saved token.
+	 *
+	 * @param array $was Current settings.
+	 */
+	private static function facebook_source( array $p, array $was ) {
+		$token = trim( (string) ( $p['fb_token'] ?? '' ) );
+		$feed  = esc_url_raw( trim( (string) ( $p['fb_feed'] ?? '' ) ), array( 'http', 'https' ) );
+		return array(
+			'via'      => 'rss' === ( $p['fb_via'] ?? '' ) ? 'rss' : 'graph',
+			'page'     => GAP_Facebook::normalize_page( $p['fb_page'] ?? '' ),
+			'token'    => '' !== $token ? preg_replace( '/[^A-Za-z0-9|_.-]/', '', $token ) : (string) $was['token'],
+			'feed'     => (string) $feed,
+			'text'     => 'rewrite' === ( $p['fb_text'] ?? '' ) ? 'rewrite' : 'copy',
+			'per_run'  => min( GAP_Facebook::MAX_PER_RUN, max( 1, (int) ( $p['fb_per_run'] ?? 3 ) ) ),
+			'skip_old' => empty( $p['fb_skip_old'] ) ? 0 : 1,
+			'link'     => empty( $p['fb_link'] ) ? 0 : 1,
+		);
 	}
 
 	public static function handle_task_action() {
@@ -550,6 +672,13 @@ class GAP_Admin {
 				GAP_DB::update_task( $id, array( 'active' => $task->active ? 0 : 1 ) );
 				GAP_Scheduler::schedule_task( GAP_DB::get_task( $id ) );
 				self::redirect( 'gap-tasks', $task->active ? __( 'Task disabled.', 'ai-auto-poster' ) : __( 'Task enabled.', 'ai-auto-poster' ) );
+				break;
+			case 'check':
+				$res = GAP_Facebook::check( $task );
+				if ( is_wp_error( $res ) ) {
+					self::redirect( 'gap-tasks', $res->get_error_message(), array( 'gap_err' => 1 ) );
+				}
+				self::redirect( 'gap-tasks', $res );
 				break;
 			case 'run':
 				GAP_Scheduler::queue_now( $id );
@@ -996,6 +1125,11 @@ class GAP_Admin {
 							<select id="gap-test-task">
 								<option value=""><?php esc_html_e( '— None —', 'ai-auto-poster' ); ?></option>
 								<?php foreach ( $tasks as $t ) : ?>
+									<?php
+									if ( self::is_facebook( $t ) ) {
+										continue;
+									}
+									?>
 									<option value="<?php echo (int) $t->id; ?>" <?php selected( $task_id, (int) $t->id ); ?>><?php echo esc_html( $t->name ?: '#' . $t->id ); ?></option>
 								<?php endforeach; ?>
 							</select>

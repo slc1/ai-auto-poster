@@ -36,3 +36,4 @@
 .gap-jobs { margin: 12px 0 20px; }
 .gap-jobs h2 { margin-bottom: 8px; }
 .gap-inline-spinner { float: none; margin: 0 4px 0 0; vertical-align: middle; }
+#gap-task-form [hidden] { display: none !important; }

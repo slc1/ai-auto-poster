@@ -191,6 +191,14 @@ class GAP_Scheduler {
 	}
 
 	public static function schedules( $schedules ) {
+		$schedules['gap_15min']   = array(
+			'interval' => 15 * MINUTE_IN_SECONDS,
+			'display'  => __( 'Every 15 minutes', 'ai-auto-poster' ),
+		);
+		$schedules['gap_30min']   = array(
+			'interval' => 30 * MINUTE_IN_SECONDS,
+			'display'  => __( 'Every 30 minutes', 'ai-auto-poster' ),
+		);
 		$schedules['gap_3hours']  = array(
 			'interval' => 3 * HOUR_IN_SECONDS,
 			'display'  => __( 'Every 3 hours', 'ai-auto-poster' ),
@@ -220,6 +228,8 @@ class GAP_Scheduler {
 	public static function recurrence_options() {
 		return array(
 			'once'       => __( 'Once', 'ai-auto-poster' ),
+			'gap_15min'  => __( 'Every 15 minutes', 'ai-auto-poster' ),
+			'gap_30min'  => __( 'Every 30 minutes', 'ai-auto-poster' ),
 			'hourly'     => __( 'Hourly', 'ai-auto-poster' ),
 			'gap_3hours' => __( 'Every 3 hours', 'ai-auto-poster' ),
 			'gap_6hours' => __( 'Every 6 hours', 'ai-auto-poster' ),
@@ -307,7 +317,11 @@ class GAP_Scheduler {
 		ignore_user_abort( true );
 
 		try {
-			GAP_Generator::run_task( $task );
+			if ( 'facebook' === ( $task->task_type ?? 'generate' ) ) {
+				GAP_Facebook::run_task( $task );
+			} else {
+				GAP_Generator::run_task( $task );
+			}
 		} catch ( Throwable $e ) {
 			GAP_DB::log( $task_id, 'error', /* translators: %s: error message. */ sprintf( __( 'Exception: %s', 'ai-auto-poster' ), $e->getMessage() ) );
 			GAP_DB::update_task(

@@ -49,6 +49,15 @@ class GAP_Plugin {
 		);
 	}
 
+	/** Default prompt of Facebook tasks that rewrite a post into an article. */
+	public static function default_rewrite_prompt() {
+		// Placeholders in braces are replaced by the generator and must stay untranslated.
+		return __(
+			"Rewrite the post below, published on a Facebook page, into a complete article for the site \"{site_name}\".\n\nRequirements:\n- keep every fact, name, date, number and link of the post, and add no facts of your own;\n- give the article an informative title;\n- structure: a short introduction, sections with subheadings where the text allows, a conclusion;\n- style: clear, neutral, no filler.\n\nPost:\n{source}",
+			'ai-auto-poster'
+		);
+	}
+
 	/**
 	 * Supported OpenAI-compatible providers. Groq has no image generation API.
 	 */

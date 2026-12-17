@@ -54,6 +54,45 @@
 		return (GAP.languages && GAP.languages[slug] && GAP.languages[slug].name) || slug || T.article;
 	}
 
+	/* ---------- Task form: fields of the chosen task type ---------- */
+
+	var taskForm = $('#gap-task-form');
+	if (taskForm) {
+		var checkedValue = function (name) {
+			var r = $('input[name="' + name + '"]:checked', taskForm);
+			return r ? r.value : '';
+		};
+		var syncTaskForm = function () {
+			var type = checkedValue('task_type') || 'generate';
+			var fb = type === 'facebook';
+			var via = checkedValue('fb_via') || 'graph';
+			var show = {
+				generate: !fb,
+				facebook: fb,
+				graph: fb && via === 'graph',
+				rss: fb && via === 'rss',
+				'ai-text': !fb || checkedValue('fb_text') === 'rewrite'
+			};
+			$$('[data-gap-show]', taskForm).forEach(function (node) {
+				node.hidden = !show[node.getAttribute('data-gap-show')];
+			});
+			var keywords = $('#gap-keywords', taskForm);
+			if (keywords) { keywords.required = !fb; }
+			var prompt = $('#gap-prompt', taskForm);
+			if (prompt) { prompt.placeholder = prompt.getAttribute('data-placeholder-' + type) || ''; }
+		};
+		taskForm.addEventListener('change', function (e) {
+			var name = e.target && e.target.name;
+			if (name === 'task_type' && e.target.value === 'facebook' && taskForm.getAttribute('data-new') === '1') {
+				// A new page post should not wait a day: check every 30 minutes unless chosen otherwise.
+				var rec = $('select[name="recurrence"]', taskForm);
+				if (rec && rec.value === 'daily') { rec.value = 'gap_30min'; }
+			}
+			if (name === 'task_type' || name === 'fb_via' || name === 'fb_text') { syncTaskForm(); }
+		});
+		syncTaskForm();
+	}
+
 	/* ---------- Settings: connection check ---------- */
 
 	var check = $('#gap-check');

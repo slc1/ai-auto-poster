@@ -22,6 +22,8 @@ class GAP_DB {
 		$tasks   = self::tasks_table();
 		$logs    = self::logs_table();
 
+		// task_type: 'generate' (articles from keywords) or 'facebook' (copies a page's posts; source = JSON
+		// settings incl. the page token, source_state = JSON of the posts already seen).
 		// start_at / last_run are stored in GMT. languages: comma-separated language codes (Polylang slugs or WPML codes), empty = all languages.
 		dbDelta(
 			"CREATE TABLE {$tasks} (
@@ -40,6 +42,9 @@ class GAP_DB {
   recurrence varchar(32) NOT NULL DEFAULT 'daily',
   start_at datetime NULL,
   active tinyint(1) NOT NULL DEFAULT 1,
+  task_type varchar(20) NOT NULL DEFAULT 'generate',
+  source longtext NULL,
+  source_state longtext NULL,
   runs int(10) unsigned NOT NULL DEFAULT 0,
   last_run datetime NULL,
   last_status varchar(20) NOT NULL DEFAULT '',
