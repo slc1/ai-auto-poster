@@ -12,3 +12,4 @@ wp_unschedule_hook( 'gap_image_post' );
 GAP_DB::uninstall();
 GAP_Jobs::uninstall();
 delete_option( 'gap_settings' );
+delete_site_transient( 'gap_update_release' );

@@ -17,7 +17,7 @@ The interface is in English with a Ukrainian translation included. WordPress pic
 
 ## Installation
 
-1. Copy the folder to `wp-content/plugins/ai-auto-poster/` and activate the plugin.
+1. Download `ai-auto-poster.zip` from the [latest release](https://github.com/slc1/ai-auto-poster/releases/latest), upload it in **Plugins → Add New → Upload Plugin** and activate it (or copy the folder to `wp-content/plugins/ai-auto-poster/`).
 2. **AI Auto Poster → Settings**: paste the API key, click **Check connection** and pick a model (`openai/gpt-oss-120b` is recommended for Groq).
 3. Optionally set up an image service.
 4. Check the output on **Test generation**, then create a task.
@@ -30,6 +30,20 @@ define( 'GAP_OPENAI_API_KEY', 'sk-...' );    // OpenAI images
 define( 'GAP_CF_API_TOKEN', '...' );         // Cloudflare images
 define( 'GAP_HORDE_API_KEY', '...' );        // AI Horde images (optional)
 ```
+
+## Updates
+
+The plugin updates itself from the [GitHub releases](https://github.com/slc1/ai-auto-poster/releases) through the usual WordPress screens: a newer release shows up in **Dashboard → Updates** and on the Plugins screen, with its notes under "View details", and "Enable auto-updates" works too. WordPress checks GitHub at most every 12 hours ("Check again" on the Updates screen checks right away). A copy that is a git checkout (has a `.git` folder) is never updated this way.
+
+Releasing a version: bump `Version` in `ai-auto-poster.php` and `GAP_VERSION`, push, then
+
+```sh
+git tag vX.Y.Z && git push origin vX.Y.Z
+git archive --format=zip --prefix=ai-auto-poster/ -o ai-auto-poster.zip vX.Y.Z
+gh release create vX.Y.Z ai-auto-poster.zip --title X.Y.Z --notes "..."
+```
+
+The zip leaves out `tests/` (see `.gitattributes`).
 
 ## Scheduling
 
