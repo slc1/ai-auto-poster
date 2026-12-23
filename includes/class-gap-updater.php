@@ -30,6 +30,15 @@ class GAP_Updater {
 		return plugin_basename( GAP_FILE );
 	}
 
+	/**
+	 * The version on disk. Not GAP_VERSION: right after an update WordPress checks for updates again
+	 * in the same request, while the old code, with the old constant, is still loaded.
+	 */
+	public static function installed_version() {
+		$data = get_file_data( GAP_FILE, array( 'Version' => 'Version' ), 'plugin' );
+		return ! empty( $data['Version'] ) ? $data['Version'] : GAP_VERSION;
+	}
+
 	/** A git checkout (a development copy) is never updated: the update would delete .git. */
 	public static function is_vcs_checkout() {
 		return file_exists( dirname( GAP_FILE ) . '/.git' );
@@ -111,7 +120,7 @@ class GAP_Updater {
 			'requires_php'  => '7.4',
 			'compatibility' => new stdClass(),
 		);
-		if ( version_compare( $release['version'], GAP_VERSION, '>' ) ) {
+		if ( version_compare( $release['version'], self::installed_version(), '>' ) ) {
 			$transient->response[ self::basename() ] = $item;
 		} else {
 			$transient->no_update[ self::basename() ] = $item;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Auto Poster
  * Description:       Generates posts with AI (Groq or xAI Grok) from a master prompt and keywords, or copies new posts of a Facebook page, on a WP-Cron schedule.
- * Version:           1.1.1
+ * Version:           1.1.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Text Domain:       ai-auto-poster
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GAP_VERSION', '1.1.1' );
+define( 'GAP_VERSION', '1.1.2' );
 define( 'GAP_DB_VERSION', '2' );
 define( 'GAP_FILE', __FILE__ );
 define( 'GAP_DIR', plugin_dir_path( __FILE__ ) );

@@ -16,6 +16,8 @@ function delete_site_transient($k){ unset($GLOBALS['tr'][$k]); }
 function wp_remote_get($url,$a){ $GLOBALS['http_calls']++; $GLOBALS['url']=$url; $GLOBALS['ua']=$a['headers']['User-Agent']; return $GLOBALS['http']; }
 function wp_remote_retrieve_response_code($r){ return $r['code']; }
 function wp_remote_retrieve_body($r){ return $r['body']; }
+$GLOBALS['disk_version']='1.1.0';
+function get_file_data($f,$h,$c){ return ['Version'=>$GLOBALS['disk_version']]; }
 define('GAP_VERSION','1.1.0');
 define('GAP_FILE', sys_get_temp_dir().'/gap-upd-'.getmypid().'/ai-auto-poster.php');
 require GAP_TEST_PLUGIN.'/includes/class-gap-updater.php';
@@ -45,6 +47,12 @@ GAP_Updater::check((object)['response'=>[]]);
 ok(!$t->response && GAP_Updater::ERROR_TTL===$GLOBALS['ttl'] && $n+1===$GLOBALS['http_calls'], 'GitHub error: nothing offered, retried after an hour');
 
 ok(null===GAP_Updater::parse_release(['tag_name'=>'v2.0.0','prerelease'=>true,'zipball_url'=>'z']) && null===GAP_Updater::parse_release(['tag_name'=>'latest','zipball_url'=>'z']), 'pre-releases and odd tags ignored');
+
+// Just updated: the old code (old GAP_VERSION) is still loaded, the file on disk is new.
+$GLOBALS['tr']=[]; $GLOBALS['http'] = $rel('v1.2.0'); $GLOBALS['disk_version']='1.2.0';
+$t = GAP_Updater::check((object)['response'=>[],'no_update'=>[]]);
+ok(!$t->response && isset($t->no_update['ai-auto-poster/ai-auto-poster.php']), 'version read from disk: no update offered right after updating');
+$GLOBALS['disk_version']='1.1.0';
 
 // A git checkout is never offered an update.
 $GLOBALS['tr']=[]; $GLOBALS['http'] = $rel('v9.0.0');
