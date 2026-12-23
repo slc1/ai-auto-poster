@@ -132,6 +132,7 @@ class GAP_Updater {
 			'slug'          => self::SLUG,
 			'version'       => $version,
 			'author'        => '<a href="https://github.com/slc1">slc1</a>',
+			'author_profile' => 'https://github.com/slc1',
 			'homepage'      => 'https://github.com/' . self::REPO,
 			'requires'      => '6.0',
 			'requires_php'  => '7.4',
