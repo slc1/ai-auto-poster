@@ -528,7 +528,7 @@ class GAP_Facebook {
 			$article['content'] .= "\n" . self::source_link( $item['url'] );
 		}
 
-		list( $articles, $warnings ) = GAP_Generator::translate_set( $article, $langs );
+		list( $articles, $warnings, $failed ) = GAP_Generator::translate_set( $article, $langs );
 
 		do_action( 'gap_progress', __( 'Saving the posts', 'ai-auto-poster' ) );
 		$image  = $item['image'] ? array( 'url' => $item['image'] ) : null;
@@ -552,6 +552,10 @@ class GAP_Facebook {
 			update_post_meta( $post_id, '_gap_source_url', esc_url_raw( $item['url'] ) );
 		}
 		$warnings = array_merge( $warnings, $result['warnings'] );
+		$retry    = GAP_Scheduler::retry_translations( $post_id, $failed );
+		if ( '' !== $retry ) {
+			$warnings[] = $retry;
+		}
 
 		// A post without a picture (or whose picture failed to download) gets a generated one in the
 		// background: the posts are already out, and the image service may take many minutes.

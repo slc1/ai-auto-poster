@@ -6,6 +6,8 @@ class GAP_Generator {
 	/** Trimming starts only above this share of the target length; the model naturally drifts ±10–20%. */
 	const TRIM_THRESHOLD = 1.25;
 	const TRIM_TARGET    = 1.1;
+	/** A cut-off translation is redone in up to 2^SPLIT_DEPTH pieces of content. */
+	const SPLIT_DEPTH    = 3;
 
 	/* =========================================================
 	 * Languages (Polylang or WPML, see GAP_Lang)
@@ -179,30 +181,19 @@ class GAP_Generator {
 	 */
 	public static function translate_article( array $article, $lang_slug, $raw = false ) {
 		$language = self::language_label( $lang_slug );
-		$source   = self::format_sections(
-			array(
-				'title'            => $article['title'],
-				'content'          => $article['content'],
-				'excerpt'          => $article['excerpt'],
-				'meta_description' => $article['meta_description'],
-				'focus_keyword'    => $article['focus_keyword'],
-				'tags'             => implode( ', ', $article['tags'] ),
-			)
+		$fields   = array(
+			'title'            => $article['title'],
+			'content'          => $article['content'],
+			'excerpt'          => $article['excerpt'],
+			'meta_description' => $article['meta_description'],
+			'focus_keyword'    => $article['focus_keyword'],
+			'tags'             => implode( ', ', $article['tags'] ),
 		);
 
-		$system = "You are a professional translator and SEO editor. Translate the article the user sends into {$language}.\n"
-			. "The article is split into sections by markers such as ===TITLE=== and ===CONTENT===. Reply in the same format: the same markers, untranslated, in the same order, each on a line of its own, ending with ===END===. No JSON, no markdown, no code fences, nothing before the first marker.\n"
-			. "Keep the HTML markup exactly as it is and translate only the human-readable text between tags. Leave unchanged: tag names and attribute values, URLs, "
-			. "HTML comments such as <!-- wp:paragraph --> together with the JSON inside them, and shortcodes in square brackets such as [contact-form-7 id=\"1\"]. Translate naturally, not word for word. "
-			. 'Adapt TITLE, FOCUS_KEYWORD and TAGS to how people search in that language, keeping the meaning. TAGS stay comma-separated. META_DESCRIPTION stays within 160 characters.';
-
-		$res = self::request_sections(
-			array(
-				array( 'role' => 'system', 'content' => $system ),
-				array( 'role' => 'user', 'content' => $source ),
-			),
-			0.3
-		);
+		$res = self::translate_sections( $fields, $language, array( 'title', 'content' ) );
+		if ( is_wp_error( $res ) && 'gap_truncated' === $res->get_error_code() ) {
+			$res = self::translate_in_parts( $fields, $language );
+		}
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}
@@ -210,6 +201,119 @@ class GAP_Generator {
 		$translated['image_prompt'] = $article['image_prompt'];
 		$translated['usage']        = $res['usage'];
 		return $translated;
+	}
+
+	/**
+	 * A translation whose reply hit the model's output limit, redone in smaller requests: the
+	 * short fields in one, the content in pieces split on block boundaries, halved again while
+	 * a piece is still too long (up to SPLIT_DEPTH times).
+	 *
+	 * @return array|WP_Error { data: array, usage: array }
+	 */
+	private static function translate_in_parts( array $fields, $language ) {
+		$content = $fields['content'];
+		unset( $fields['content'] );
+		$head = self::translate_sections( $fields, $language, array( 'title' ) );
+		if ( is_wp_error( $head ) ) {
+			return $head;
+		}
+		$body = self::translate_html_parts( $content, $language, 1 );
+		if ( is_wp_error( $body ) ) {
+			return $body;
+		}
+		$head['data']['content'] = $body['html'];
+		$head['usage']           = self::add_usage( $head['usage'], $body['usage'] );
+		return $head;
+	}
+
+	/** @return array|WP_Error { html: string, usage: array } */
+	private static function translate_html_parts( $html, $language, $depth ) {
+		$parts = self::split_html( $html );
+		if ( ! $parts ) {
+			return new WP_Error( 'gap_truncated', __( 'The model reply was cut off by the token limit. Reduce the number of characters.', 'ai-auto-poster' ) );
+		}
+		$out   = array();
+		$usage = array();
+		foreach ( $parts as $part ) {
+			$res = self::translate_sections( array( 'content' => $part ), $language, array( 'content' ), true );
+			if ( is_wp_error( $res ) && 'gap_truncated' === $res->get_error_code() && $depth < self::SPLIT_DEPTH ) {
+				$res = self::translate_html_parts( $part, $language, $depth + 1 );
+				if ( ! is_wp_error( $res ) ) {
+					$out[] = $res['html'];
+					$usage = self::add_usage( $usage, $res['usage'] );
+					continue;
+				}
+			}
+			if ( is_wp_error( $res ) ) {
+				return $res;
+			}
+			$out[] = $res['data']['content'];
+			$usage = self::add_usage( $usage, $res['usage'] );
+		}
+		return array(
+			'html'  => implode( "\n", $out ),
+			'usage' => $usage,
+		);
+	}
+
+	/**
+	 * Splits HTML in two at the block boundary nearest its middle: before a block comment of the
+	 * editor if the content has them, otherwise before a block tag or at a line break.
+	 *
+	 * @return string[]|null Two non-empty halves, or null when there is no boundary.
+	 */
+	public static function split_html( $html ) {
+		$html    = (string) $html;
+		$pattern = false !== strpos( $html, '<!-- wp:' )
+			? '/<!-- wp:/'
+			: '#<(?:h[1-6]|p|ul|ol|blockquote|figure|table|div|pre)\b|\n#i';
+		if ( ! preg_match_all( $pattern, $html, $m, PREG_OFFSET_CAPTURE ) ) {
+			return null;
+		}
+		$middle = strlen( $html ) / 2;
+		$best   = 0;
+		foreach ( $m[0] as $hit ) {
+			$pos = $hit[1];
+			if ( $pos > 0 && '' !== trim( substr( $html, 0, $pos ) ) && '' !== trim( substr( $html, $pos ) )
+				&& ( ! $best || abs( $pos - $middle ) < abs( $best - $middle ) ) ) {
+				$best = $pos;
+			}
+		}
+		return $best ? array( substr( $html, 0, $best ), substr( $html, $best ) ) : null;
+	}
+
+	private static function add_usage( array $a, array $b ) {
+		foreach ( $b as $key => $value ) {
+			if ( is_numeric( $value ) ) {
+				$a[ $key ] = ( $a[ $key ] ?? 0 ) + $value;
+			}
+		}
+		return $a;
+	}
+
+	/**
+	 * @param string[] $required Sections the reply must have.
+	 * @param bool     $fragment CONTENT is a piece of a longer article.
+	 * @return array|WP_Error { data: array, usage: array }
+	 */
+	private static function translate_sections( array $fields, $language, array $required, $fragment = false ) {
+		$system = "You are a professional translator and SEO editor. Translate the article the user sends into {$language}.\n"
+			. "The article is split into sections by markers such as ===TITLE=== and ===CONTENT===. Reply in the same format: the same markers, untranslated, in the same order, each on a line of its own, ending with ===END===. No JSON, no markdown, no code fences, nothing before the first marker.\n"
+			. "Keep the HTML markup exactly as it is and translate only the human-readable text between tags. Leave unchanged: tag names and attribute values, URLs, "
+			. "HTML comments such as <!-- wp:paragraph --> together with the JSON inside them, and shortcodes in square brackets such as [contact-form-7 id=\"1\"]. Translate naturally, not word for word. "
+			. 'Adapt TITLE, FOCUS_KEYWORD and TAGS to how people search in that language, keeping the meaning. TAGS stay comma-separated. META_DESCRIPTION stays within 160 characters.';
+		if ( $fragment ) {
+			$system .= "\nCONTENT is one part of a longer article and may start or end inside an HTML element: translate just this part and do not add, close or remove any tags.";
+		}
+
+		return self::request_sections(
+			array(
+				array( 'role' => 'system', 'content' => $system ),
+				array( 'role' => 'user', 'content' => self::format_sections( $fields ) ),
+			),
+			0.3,
+			$required
+		);
 	}
 
 	/**
@@ -221,7 +325,7 @@ class GAP_Generator {
 	 *
 	 * @return array|WP_Error { data: array, usage: array }
 	 */
-	private static function request_sections( array $messages, $temperature ) {
+	private static function request_sections( array $messages, $temperature, array $required = array( 'title', 'content' ) ) {
 		$s    = GAP_Plugin::settings();
 		$last = null;
 		for ( $attempt = 1; $attempt <= 2; $attempt++ ) {
@@ -233,7 +337,11 @@ class GAP_Generator {
 				return new WP_Error( 'gap_truncated', __( 'The model reply was cut off by the token limit. Reduce the number of characters.', 'ai-auto-poster' ) );
 			}
 			$data = self::parse_sections( $res['content'] );
-			if ( ! is_wp_error( $data ) && '' !== trim( (string) ( $data['title'] ?? '' ) ) && '' !== trim( (string) ( $data['content'] ?? '' ) ) ) {
+			$complete = ! is_wp_error( $data );
+			foreach ( $required as $key ) {
+				$complete = $complete && '' !== trim( (string) ( $data[ $key ] ?? '' ) );
+			}
+			if ( $complete ) {
 				return array(
 					'data'  => $data,
 					'usage' => $res['usage'],
@@ -862,9 +970,10 @@ class GAP_Generator {
 	 * Translates the post into every language it lacks, links the new posts as its translations,
 	 * and publishes them when the source is published (drafts otherwise).
 	 *
-	 * @return array|WP_Error { posts: lang => post_id, warnings: string[] }
+	 * @param string[] $only Translate only into these of the missing languages; empty: all of them.
+	 * @return array|WP_Error { posts: lang => post_id, warnings: string[], failed: languages the model failed to translate into }
 	 */
-	public static function translate_missing( $post_id ) {
+	public static function translate_missing( $post_id, array $only = array() ) {
 		$post = get_post( $post_id );
 		if ( ! $post || ! GAP_Plugin::supports_type( $post->post_type ) ) {
 			return new WP_Error( 'gap_no_post', __( 'Post not found.', 'ai-auto-poster' ) );
@@ -874,10 +983,14 @@ class GAP_Generator {
 			return new WP_Error( 'gap_no_lang', __( 'The post has no language set in the multilingual plugin.', 'ai-auto-poster' ) );
 		}
 		$missing = self::missing_languages( $post->ID );
+		if ( $only ) {
+			$missing = array_values( array_intersect( $missing, $only ) );
+		}
 		if ( ! $missing ) {
 			return array(
 				'posts'    => array(),
 				'warnings' => array(),
+				'failed'   => array(),
 			);
 		}
 
@@ -909,12 +1022,14 @@ class GAP_Generator {
 		$translations = array( $source_lang => (int) $post->ID ) + GAP_Lang::post_translations( $post->ID );
 		$created      = array();
 		$warnings     = array();
+		$failed       = array();
 		foreach ( $missing as $lang ) {
 			/* translators: %s: language name. */
 			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
 			$t = self::translate_article( $article, $lang, $trusted );
 			if ( is_wp_error( $t ) ) {
 				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
+				$failed[]   = $lang;
 				continue;
 			}
 			$new_id = self::without_kses(
@@ -958,6 +1073,7 @@ class GAP_Generator {
 		return array(
 			'posts'    => $created,
 			'warnings' => $warnings,
+			'failed'   => $failed,
 		);
 	}
 
@@ -970,22 +1086,24 @@ class GAP_Generator {
 	 * is a warning, not an error.
 	 *
 	 * @param string[] $langs Primary first, as resolve_languages() returns them.
-	 * @return array [ articles: lang => article, warnings: string[] ]
+	 * @return array [ articles: lang => article, warnings: string[], failed: language codes ]
 	 */
 	public static function translate_set( array $article, array $langs ) {
 		$articles = array( $langs[0] => $article );
 		$warnings = array();
+		$failed   = array();
 		foreach ( array_slice( $langs, 1 ) as $lang ) {
 			/* translators: %s: language name. */
 			do_action( 'gap_progress', sprintf( __( 'Translating into %s', 'ai-auto-poster' ), self::language_label( $lang ) ) );
 			$t = self::translate_article( $article, $lang );
 			if ( is_wp_error( $t ) ) {
 				$warnings[] = /* translators: 1: language code, 2: error message. */ sprintf( __( '[%1$s] translation: %2$s', 'ai-auto-poster' ), $lang, $t->get_error_message() );
+				$failed[]   = $lang;
 				continue;
 			}
 			$articles[ $lang ] = $t;
 		}
-		return array( $articles, $warnings );
+		return array( $articles, $warnings, $failed );
 	}
 
 	/**
@@ -1016,7 +1134,7 @@ class GAP_Generator {
 			return self::fail( $task, $article, $keywords );
 		}
 
-		list( $articles, $warnings ) = self::translate_set( $article, $langs );
+		list( $articles, $warnings, $failed ) = self::translate_set( $article, $langs );
 
 		$image = null;
 		if ( $task->generate_image ) {
@@ -1050,6 +1168,10 @@ class GAP_Generator {
 		// The posts are out; a busy image service gets another go in the background.
 		if ( isset( $img ) && $first_post && GAP_Image_Client::is_retryable( $img ) ) {
 			$result['warnings'][] = GAP_Scheduler::retry_note( $first_post, GAP_Scheduler::retry_image( $first_post ) );
+		}
+		$retry = GAP_Scheduler::retry_translations( (int) $first_post, $failed );
+		if ( '' !== $retry ) {
+			$result['warnings'][] = $retry;
 		}
 		$langs_done         = implode( ', ', array_filter( array_keys( $result['posts'] ) ) );
 		$message            = sprintf(

@@ -2,12 +2,12 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Auto Poster 1.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/slc1/ai-auto-poster/issues\n"
-"POT-Creation-Date: 2026-12-17 08:40+0000\n"
+"POT-Creation-Date: 2026-12-23 17:04+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: ai-auto-poster\n"
-"PO-Revision-Date: 2026-12-17 08:40+0000\n"
+"PO-Revision-Date: 2026-12-23 17:04+0000\n"
 "Language: uk\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
@@ -120,7 +120,7 @@ msgid "Image — %s s"
 msgstr "Зображення — %s с"
 
 #. translators: %s: error message.
-#: includes/class-gap-admin.php:121 includes/class-gap-generator.php:671 includes/class-gap-generator.php:1026
+#: includes/class-gap-admin.php:121 includes/class-gap-generator.php:779 includes/class-gap-generator.php:1144
 #, php-format
 msgid "Image: %s"
 msgstr "Зображення: %s"
@@ -650,7 +650,7 @@ msgstr "У черзі. Чекає на WP-Cron, який запускаєтьс�
 msgid "Queued, starts at %s."
 msgstr "У черзі, почнеться о %s."
 
-#: includes/class-gap-admin.php:1056 includes/class-gap-generator.php:786 includes/class-gap-generator.php:870
+#: includes/class-gap-admin.php:1056 includes/class-gap-generator.php:894 includes/class-gap-generator.php:979
 msgid "Post not found."
 msgstr "Пост не знайдено."
 
@@ -1164,138 +1164,138 @@ msgstr "Пост %1$s: %2$s %3$s"
 msgid "Rewriting the post: %s"
 msgstr "Переписування поста: %s"
 
-#: includes/class-gap-facebook.php:533 includes/class-gap-generator.php:1032
+#: includes/class-gap-facebook.php:533 includes/class-gap-generator.php:1150
 msgid "Saving the posts"
 msgstr "Збереження постів"
 
-#: includes/class-gap-facebook.php:564
+#: includes/class-gap-facebook.php:568
 msgid "The image is being generated in the background."
 msgstr "Зображення генерується у фоні."
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-facebook.php:571 includes/class-gap-generator.php:1057
+#: includes/class-gap-facebook.php:575 includes/class-gap-generator.php:1179
 #, php-format
 msgid "\"%1$s\" — %2$s%3$s"
 msgstr "«%1$s» — %2$s%3$s"
 
 #. translators: 1: post title, 2: "published" or "saved as a draft", 3: language codes in parentheses, or empty.
-#: includes/class-gap-facebook.php:573 includes/class-gap-generator.php:1059
+#: includes/class-gap-facebook.php:577 includes/class-gap-generator.php:1181
 msgid "published"
 msgstr "опубліковано"
 
-#: includes/class-gap-facebook.php:573 includes/class-gap-generator.php:1059
+#: includes/class-gap-facebook.php:577 includes/class-gap-generator.php:1181
 msgid "saved as a draft"
 msgstr "збережено як чернетку"
 
 #. translators: %s: list of warnings.
-#: includes/class-gap-facebook.php:578 includes/class-gap-generator.php:1064 includes/class-gap-scheduler.php:112 includes/class-gap-scheduler.php:177
+#: includes/class-gap-facebook.php:582 includes/class-gap-generator.php:1186 includes/class-gap-scheduler.php:112 includes/class-gap-scheduler.php:232
 #, php-format
 msgid "Warnings: %s"
 msgstr "Попередження: %s"
 
-#: includes/class-gap-facebook.php:611
+#: includes/class-gap-facebook.php:615
 msgid "The source works, but it has no posts yet."
 msgstr "Джерело працює, але постів у ньому ще немає."
 
 #. translators: 1: number of posts, 2: number of posts not copied yet, 3: title of the newest post, 4: its date.
-#: includes/class-gap-facebook.php:624
+#: includes/class-gap-facebook.php:628
 #, php-format
 msgid "The source works: %1$d posts read, %2$d not copied yet. Newest: \"%3$s\" (%4$s)."
 msgstr "Джерело працює: прочитано постів — %1$d, ще не скопійовано — %2$d. Найновіший: «%3$s» (%4$s)."
 
-#: includes/class-gap-generator.php:233
+#: includes/class-gap-generator.php:233 includes/class-gap-generator.php:337
 msgid "The model reply was cut off by the token limit. Reduce the number of characters."
 msgstr "Відповідь моделі обрізана лімітом токенів. Зменште кількість символів."
 
-#: includes/class-gap-generator.php:242
+#: includes/class-gap-generator.php:350
 msgid "The model reply has no title or article text."
 msgstr "Відповідь моделі не містить заголовка або тексту статті."
 
-#: includes/class-gap-generator.php:265
+#: includes/class-gap-generator.php:373
 msgid "The model reply is not in the expected format."
 msgstr "Відповідь моделі не у потрібному форматі."
 
-#: includes/class-gap-generator.php:288
+#: includes/class-gap-generator.php:396
 msgid "The model reply contains no JSON."
 msgstr "Відповідь моделі не містить JSON."
 
 #. translators: %s: JSON error.
-#: includes/class-gap-generator.php:292
+#: includes/class-gap-generator.php:400
 #, php-format
 msgid "Could not parse JSON from the model reply: %s"
 msgstr "Не вдалося розібрати JSON з відповіді моделі: %s"
 
-#: includes/class-gap-generator.php:378
+#: includes/class-gap-generator.php:486
 msgid "There is no description for the image."
 msgstr "Немає опису для зображення."
 
-#: includes/class-gap-generator.php:382
+#: includes/class-gap-generator.php:490
 msgid "The post was created without an image."
 msgstr "Пост створено без картинки."
 
-#: includes/class-gap-generator.php:398
+#: includes/class-gap-generator.php:506
 msgid "Could not save the temporary image file."
 msgstr "Не вдалося зберегти тимчасовий файл зображення."
 
-#: includes/class-gap-generator.php:415
+#: includes/class-gap-generator.php:523
 msgid "The API returned an image in an unknown format."
 msgstr "API повернув файл зображення невідомого формату."
 
-#: includes/class-gap-generator.php:530
+#: includes/class-gap-generator.php:638
 msgid "Could not create the post."
 msgstr "Не вдалося створити пост."
 
 #. translators: 1: language code, 2: error message.
-#: includes/class-gap-generator.php:695 includes/class-gap-generator.php:953
+#: includes/class-gap-generator.php:803 includes/class-gap-generator.php:1068
 #, php-format
 msgid "[%1$s] publishing: %2$s"
 msgstr "[%1$s] публікація: %2$s"
 
 #. translators: %s: error message.
-#: includes/class-gap-generator.php:770
+#: includes/class-gap-generator.php:878
 #, php-format
 msgid "Could not write an image description, the title was used instead: %s"
 msgstr "Не вдалося скласти опис зображення, натомість використано заголовок: %s"
 
 #. translators: %s: error message.
-#: includes/class-gap-generator.php:771
+#: includes/class-gap-generator.php:879
 msgid "Could not write an image description, the title was used instead."
 msgstr "Не вдалося скласти опис зображення, натомість використано заголовок."
 
-#: includes/class-gap-generator.php:802
+#: includes/class-gap-generator.php:910
 msgid "Writing the image description"
 msgstr "Складання опису зображення"
 
-#: includes/class-gap-generator.php:807 includes/class-gap-generator.php:1023
+#: includes/class-gap-generator.php:915 includes/class-gap-generator.php:1141
 msgid "Generating the image"
 msgstr "Генерація зображення"
 
-#: includes/class-gap-generator.php:813
+#: includes/class-gap-generator.php:921
 msgid "Saving the image"
 msgstr "Збереження зображення"
 
-#: includes/class-gap-generator.php:874
+#: includes/class-gap-generator.php:983
 msgid "The post has no language set in the multilingual plugin."
 msgstr "Для поста не задано мову в мультимовному плагіні."
 
 #. translators: %s: language name.
-#: includes/class-gap-generator.php:914 includes/class-gap-generator.php:980
+#: includes/class-gap-generator.php:1028 includes/class-gap-generator.php:1097
 #, php-format
 msgid "Translating into %s"
 msgstr "Переклад: %s"
 
 #. translators: 1: language code, 2: error message.
-#: includes/class-gap-generator.php:917 includes/class-gap-generator.php:983
+#: includes/class-gap-generator.php:1031 includes/class-gap-generator.php:1100
 #, php-format
 msgid "[%1$s] translation: %2$s"
 msgstr "[%1$s] переклад: %2$s"
 
-#: includes/class-gap-generator.php:997
+#: includes/class-gap-generator.php:1115
 msgid "The task has no keywords."
 msgstr "У задачі немає ключових слів."
 
 #. translators: %s: keywords.
-#: includes/class-gap-generator.php:1004
+#: includes/class-gap-generator.php:1122
 #, php-format
 msgid "Writing the article: %s"
 msgstr "Написання статті: %s"
@@ -1482,88 +1482,100 @@ msgstr "Зображення для «%1$s»: встановлено як гол
 msgid "Image for \"%1$s\": exception: %2$s"
 msgstr "Зображення для «%1$s»: виняток: %2$s"
 
+#. translators: %d: number of attempts.
+#: includes/class-gap-scheduler.php:188
+#, php-format
+msgid "No more automatic translation attempts (%d made); use \"Translate into missing languages\" in the post list."
+msgstr "Автоматичних спроб перекладу більше не буде (зроблено %d); скористайтеся дією «Перекласти на відсутні мови» у списку записів."
+
+#. translators: 1: language codes, 2: time, e.g. "14:05", 3: attempt number, 4: number of attempts.
+#: includes/class-gap-scheduler.php:195
+#, php-format
+msgid "Translation into %1$s will be tried again at %2$s (attempt %3$d of %4$d)."
+msgstr "Переклад (%1$s) буде повторено о %2$s (спроба %3$d з %4$d)."
+
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:169
+#: includes/class-gap-scheduler.php:224
 #, php-format
 msgid "Translation of \"%1$s\": %2$s"
 msgstr "Переклад «%1$s»: %2$s"
 
 #. translators: %s: post title.
-#: includes/class-gap-scheduler.php:171
+#: includes/class-gap-scheduler.php:226
 #, php-format
 msgid "Translation of \"%s\": all languages already exist."
 msgstr "Переклад «%s»: усі мови вже є."
 
 #. translators: 1: post title, 2: added language codes, or "nothing".
-#: includes/class-gap-scheduler.php:174
+#: includes/class-gap-scheduler.php:229
 #, php-format
 msgid "Translation of \"%1$s\": added %2$s"
 msgstr "Переклад «%1$s»: додано %2$s"
 
-#: includes/class-gap-scheduler.php:174
+#: includes/class-gap-scheduler.php:229
 msgid "nothing"
 msgstr "нічого"
 
 #. translators: 1: post title, 2: error message.
-#: includes/class-gap-scheduler.php:182
+#: includes/class-gap-scheduler.php:238
 #, php-format
 msgid "Translation of \"%1$s\": exception: %2$s"
 msgstr "Переклад «%1$s»: виняток: %2$s"
 
-#: includes/class-gap-scheduler.php:196 includes/class-gap-scheduler.php:231
+#: includes/class-gap-scheduler.php:252 includes/class-gap-scheduler.php:287
 msgid "Every 15 minutes"
 msgstr "Кожні 15 хвилин"
 
-#: includes/class-gap-scheduler.php:200 includes/class-gap-scheduler.php:232
+#: includes/class-gap-scheduler.php:256 includes/class-gap-scheduler.php:288
 msgid "Every 30 minutes"
 msgstr "Кожні 30 хвилин"
 
-#: includes/class-gap-scheduler.php:204 includes/class-gap-scheduler.php:234
+#: includes/class-gap-scheduler.php:260 includes/class-gap-scheduler.php:290
 msgid "Every 3 hours"
 msgstr "Кожні 3 години"
 
-#: includes/class-gap-scheduler.php:208 includes/class-gap-scheduler.php:235
+#: includes/class-gap-scheduler.php:264 includes/class-gap-scheduler.php:291
 msgid "Every 6 hours"
 msgstr "Кожні 6 годин"
 
-#: includes/class-gap-scheduler.php:212 includes/class-gap-scheduler.php:238
+#: includes/class-gap-scheduler.php:268 includes/class-gap-scheduler.php:294
 msgid "Every 2 days"
 msgstr "Кожні 2 дні"
 
-#: includes/class-gap-scheduler.php:216 includes/class-gap-scheduler.php:239
+#: includes/class-gap-scheduler.php:272 includes/class-gap-scheduler.php:295
 msgid "Every 3 days"
 msgstr "Кожні 3 дні"
 
-#: includes/class-gap-scheduler.php:221
+#: includes/class-gap-scheduler.php:277
 msgid "Once weekly"
 msgstr "Щотижня"
 
-#: includes/class-gap-scheduler.php:230
+#: includes/class-gap-scheduler.php:286
 msgid "Once"
 msgstr "Одноразово"
 
-#: includes/class-gap-scheduler.php:233
+#: includes/class-gap-scheduler.php:289
 msgid "Hourly"
 msgstr "Щогодини"
 
-#: includes/class-gap-scheduler.php:236
+#: includes/class-gap-scheduler.php:292
 msgid "Twice daily"
 msgstr "Двічі на день"
 
-#: includes/class-gap-scheduler.php:237
+#: includes/class-gap-scheduler.php:293
 msgid "Daily"
 msgstr "Щодня"
 
-#: includes/class-gap-scheduler.php:240
+#: includes/class-gap-scheduler.php:296
 msgid "Weekly"
 msgstr "Щотижня"
 
-#: includes/class-gap-scheduler.php:310
+#: includes/class-gap-scheduler.php:366
 msgid "Skipped: the previous run is still in progress."
 msgstr "Пропущено: попередній запуск ще виконується."
 
 #. translators: %s: error message.
-#: includes/class-gap-scheduler.php:326
+#: includes/class-gap-scheduler.php:382
 #, php-format
 msgid "Exception: %s"
 msgstr "Виняток: %s"

@@ -142,12 +142,62 @@ class GAP_Scheduler {
 		return (bool) wp_next_scheduled( self::HOOK_TRANSLATE, array( (int) $post_id ) );
 	}
 
-	/** @return bool False when this post is already queued. */
-	public static function queue_translation( $post_id ) {
+	const TRANSLATE_ATTEMPTS    = 3;
+	const TRANSLATE_RETRY_DELAY = 900;
+
+	/**
+	 * @param string[] $langs Only these languages (automatic retries); empty: every missing language.
+	 * @return bool False when this post is already queued.
+	 */
+	public static function queue_translation( $post_id, $delay = 0, array $langs = array() ) {
 		if ( self::translation_queued( $post_id ) ) {
 			return false;
 		}
-		return true === wp_schedule_single_event( time(), self::HOOK_TRANSLATE, array( (int) $post_id ), true );
+		if ( true !== wp_schedule_single_event( time() + (int) $delay, self::HOOK_TRANSLATE, array( (int) $post_id ), true ) ) {
+			return false;
+		}
+		if ( $langs ) {
+			update_post_meta( $post_id, '_gap_translate_langs', array_values( $langs ) );
+		} else {
+			// A queue by hand starts over: all missing languages, a fresh set of attempts.
+			delete_post_meta( $post_id, '_gap_translate_langs' );
+			delete_post_meta( $post_id, '_gap_translate_attempts' );
+		}
+		return true;
+	}
+
+	/**
+	 * Queues another go at the translations that failed, TRANSLATE_RETRY_DELAY later.
+	 *
+	 * @param string[] $langs Failed language codes.
+	 * @return string Log note: when the next attempt runs, or that there are none left; '' for no languages.
+	 */
+	public static function retry_translations( $post_id, array $langs ) {
+		if ( ! $post_id || ! $langs ) {
+			return '';
+		}
+		$attempt = (int) get_post_meta( $post_id, '_gap_translate_attempts', true ) + 1;
+		if ( $attempt < self::TRANSLATE_ATTEMPTS && self::translation_queued( $post_id ) ) {
+			return ''; // A translation of this post is already on its way.
+		}
+		if ( $attempt >= self::TRANSLATE_ATTEMPTS || ! self::queue_translation( $post_id, self::TRANSLATE_RETRY_DELAY, $langs ) ) {
+			delete_post_meta( $post_id, '_gap_translate_attempts' );
+			delete_post_meta( $post_id, '_gap_translate_langs' );
+			return sprintf(
+				/* translators: %d: number of attempts. */
+				__( 'No more automatic translation attempts (%d made); use "Translate into missing languages" in the post list.', 'ai-auto-poster' ),
+				$attempt
+			);
+		}
+		update_post_meta( $post_id, '_gap_translate_attempts', $attempt );
+		return sprintf(
+			/* translators: 1: language codes, 2: time, e.g. "14:05", 3: attempt number, 4: number of attempts. */
+			__( 'Translation into %1$s will be tried again at %2$s (attempt %3$d of %4$d).', 'ai-auto-poster' ),
+			implode( ', ', $langs ),
+			wp_date( 'H:i', time() + self::TRANSLATE_RETRY_DELAY ),
+			$attempt + 1,
+			self::TRANSLATE_ATTEMPTS
+		);
 	}
 
 	public static function run_translation( $post_id ) {
@@ -163,8 +213,13 @@ class GAP_Scheduler {
 
 		$task_id = (int) get_post_meta( $post_id, '_gap_task_id', true );
 		$title   = get_the_title( $post_id );
+		$only = array_filter( (array) get_post_meta( $post_id, '_gap_translate_langs', true ) );
+		delete_post_meta( $post_id, '_gap_translate_langs' );
 		try {
-			$res = GAP_Generator::translate_missing( $post_id );
+			$res = GAP_Generator::translate_missing( $post_id, $only );
+			if ( ! is_wp_error( $res ) && ! $res['failed'] ) {
+				delete_post_meta( $post_id, '_gap_translate_attempts' );
+			}
 			if ( is_wp_error( $res ) ) {
 				GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Translation of "%1$s": %2$s', 'ai-auto-poster' ), $title, $res->get_error_message() ), $post_id );
 			} elseif ( ! $res['posts'] && ! $res['warnings'] ) {
@@ -176,7 +231,8 @@ class GAP_Scheduler {
 					/* translators: %s: list of warnings. */
 					$msg .= '. ' . sprintf( __( 'Warnings: %s', 'ai-auto-poster' ), implode( '; ', $res['warnings'] ) );
 				}
-				GAP_DB::log( $task_id, $res['warnings'] ? 'warning' : 'success', $msg, $post_id );
+				$retry = self::retry_translations( $post_id, $res['failed'] );
+				GAP_DB::log( $task_id, $res['warnings'] ? 'warning' : 'success', $msg . ( '' !== $retry ? ' ' . $retry : '' ), $post_id );
 			}
 		} catch ( Throwable $e ) {
 			GAP_DB::log( $task_id, 'error', /* translators: 1: post title, 2: error message. */ sprintf( __( 'Translation of "%1$s": exception: %2$s', 'ai-auto-poster' ), $title, $e->getMessage() ), $post_id );

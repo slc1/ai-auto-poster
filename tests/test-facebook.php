@@ -22,7 +22,8 @@ function wp_remote_retrieve_response_code($r){ return $r['code']; }
 
 class GAP_Lang { static function all_languages_query($a){ return $a; } }
 class GAP_Plugin { static $problem=''; static function images_problem(){ return self::$problem; } static function images_supported(){ return ''===self::$problem; } }
-class GAP_Scheduler { static $queued=[]; static function queue_image($id){ self::$queued[]=$id; return true; } }
+class GAP_Scheduler { static $queued=[]; static $retried=[]; static function queue_image($id){ self::$queued[]=$id; return true; }
+	static function retry_translations($id,$langs){ if(!$langs) return ''; self::$retried[]=[$id,$langs]; return 'RETRY '.implode(',',$langs); } }
 class GAP_DB {
 	static $logs=[]; static $task=[];
 	static function log($t,$l,$m,$p=0){ self::$logs[]=[$l,$m,$p]; }
@@ -31,7 +32,9 @@ class GAP_DB {
 class GAP_Generator {
 	static $published=[]; static $fail=false; static $rewrites=[]; static $next=100;
 	static function resolve_languages($csv){ return ['uk','en']; }
-	static function translate_set($a,$langs){ $t=$a; $t['title']='EN '.$a['title']; return [['uk'=>$a,'en'=>$t],[]]; }
+	static $fail_en=false;
+	static function translate_set($a,$langs){ $t=$a; $t['title']='EN '.$a['title'];
+		return self::$fail_en ? [['uk'=>$a],['[en] translation: cut off'],['en']] : [['uk'=>$a,'en'=>$t],[],[]]; }
 	static function generate_article($p){ self::$rewrites[]=$p; return ['title'=>'Стаття','content'=>'<p>AI</p>','excerpt'=>'','meta_description'=>'','focus_keyword'=>'','tags'=>[],'image_prompt'=>'photo']; }
 	static function publish_set($articles,$o,$image){
 		if (self::$fail) return new WP_Error('x','DB is down');
@@ -153,6 +156,14 @@ ok(GAP_Facebook::FETCH===GAP_Facebook::initial_count(GAP_Facebook::config((objec
 	&& 0===GAP_Facebook::initial_count(GAP_Facebook::config((object)['source'=>json_encode(['skip_old'=>1])]))
 	&& 25===GAP_Facebook::initial_count(['initial'=>99]), 'legacy skip_old mapped, value clamped');
 $GLOBALS['task']=$task;
+
+// A failed translation is queued again for the new post.
+GAP_Generator::$published=[]; GAP_DB::$logs=[]; GAP_Generator::$fail_en=true;
+$t3 = (object)(array)$task; $t3->source = json_encode(['via'=>'rss','feed'=>'https://rss.app/f.xml','initial'=>1]); $t3->source_state=''; $GLOBALS['task']=$t3;
+$GLOBALS['http'] = $feed2([21]);
+$done = GAP_Facebook::run_task($t3);
+ok([[$done[0],['en']]]===GAP_Scheduler::$retried && false!==strpos(end(GAP_DB::$logs)[1],'RETRY en'), 'failed translation retried, noted in the log');
+GAP_Generator::$fail_en=false; $GLOBALS['task']=$task;
 
 // Picture from the post, rewrite mode.
 GAP_Generator::$published=[]; GAP_Scheduler::$queued=[];

@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/bootstrap.php';
 // GAP_Generator::generate_article() with 'source' (Facebook rewrite) and translate_set().
-class WP_Error { public $m; function __construct($c,$m=''){ $this->m=$m; } function get_error_message(){ return $this->m; } }
+class WP_Error { public $c; public $m; function __construct($c,$m=''){ $this->c=$c; $this->m=$m; } function get_error_message(){ return $this->m; } function get_error_code(){ return $this->c; } }
 function is_wp_error($x){ return $x instanceof WP_Error; }
 function wp_strip_all_tags($s){ return trim(strip_tags((string)$s)); }
 function wp_kses_post($s){ return $s; }
